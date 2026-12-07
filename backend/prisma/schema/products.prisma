@@ -1,5 +1,3 @@
-// ── products ─────────────────────────────────────────────────
-
 enum ProductType {
   FIXED_PRICE
   AUCTION
@@ -21,11 +19,8 @@ model Product {
   status         ProductStatus @default(DRAFT)
   title          String        @db.VarChar(200)
   description    String        @db.Text
-  /// minor units; null for auctions (price lives in auctions.current_price)
   price          Int?
-  /// CHECK (stock >= 0): last line of defence against overselling
   stock          Int           @default(0)
-  /// optimistic locking for seller edits; also stamped on domain events
   version        Int           @default(1)
   ratingAvg      Decimal       @default(0) @map("rating_avg") @db.Decimal(3, 2)
   ratingCount    Int           @default(0) @map("rating_count")
@@ -44,9 +39,7 @@ model Product {
   @@index([sellerId, status])
   @@index([categoryId, status, price])
   @@index([status, createdAt(sort: Desc)])
-  /// fallback full-text search when the search engine is down
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_title_trgm_idx")
-  /// catalog fallback queries only touch live products
   @@index([categoryId, price], where: raw("status = 'ACTIVE' AND deleted_at IS NULL"), map: "products_live_category_price_idx")
   @@map("products")
 }

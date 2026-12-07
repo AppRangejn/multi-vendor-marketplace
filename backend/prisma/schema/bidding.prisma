@@ -1,5 +1,3 @@
-// ── bidding ──────────────────────────────────────────────────
-
 enum AuctionStatus {
   SCHEDULED
   ACTIVE
@@ -9,12 +7,10 @@ enum AuctionStatus {
   CHECKOUT_EXPIRED
 }
 
-/// 1:1 with a product of type AUCTION. Bids lock this row (SELECT … FOR UPDATE).
 model Auction {
   productId        String        @id @map("product_id") @db.Uuid
   startPrice       Int           @map("start_price")
   bidStep          Int           @map("bid_step")
-  /// start price until the first bid, then the highest bid
   currentPrice     Int           @map("current_price")
   leadingBidderId  String?       @map("leading_bidder_id") @db.Uuid
   bidsCount        Int           @default(0) @map("bids_count")
@@ -32,9 +28,7 @@ model Auction {
   winner        User?   @relation("AuctionWinner", fields: [winnerId], references: [id], onDelete: SetNull)
   bids          Bid[]
 
-  /// close sweeper: ACTIVE auctions past their deadline
   @@index([status, endsAt])
-  /// expiry sweeper: winners who did not check out
   @@index([status, checkoutDeadline])
   @@index([winnerId])
   @@map("auctions")

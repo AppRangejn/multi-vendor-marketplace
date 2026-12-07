@@ -3,10 +3,6 @@ import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { srcAlias } from './vitest.shared.js';
 
-/**
- * Test profile derived from the root .env (or from CI variables): its own database
- * (`<db>_test`), Redis DB 1 and search index prefix, so e2e never touches dev data.
- */
 function testEnv(): Record<string, string> {
   const rootDir = fileURLToPath(new URL('..', import.meta.url));
   const env = { ...loadEnv('', rootDir, ''), ...process.env } as Record<
@@ -37,7 +33,6 @@ export default defineConfig({
     include: ['test/**/*.e2e-spec.ts'],
     passWithNoTests: true,
     env: testEnv(),
-    // e2e suites share one Postgres/Redis/Meilisearch: run files sequentially.
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 60_000,

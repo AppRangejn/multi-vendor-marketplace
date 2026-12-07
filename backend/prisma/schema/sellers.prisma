@@ -1,12 +1,9 @@
-// ── sellers ──────────────────────────────────────────────────
-
 enum SellerApplicationStatus {
   PENDING
   APPROVED
   REJECTED
 }
 
-/// Seller application and store profile. A user gets the SELLER role on approval.
 model SellerProfile {
   userId       String                  @id @map("user_id") @db.Uuid
   storeName    String                  @unique @map("store_name") @db.Citext

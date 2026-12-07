@@ -1,5 +1,3 @@
-// ── disputes ─────────────────────────────────────────────────
-
 enum DisputeStatus {
   OPEN
   UNDER_REVIEW
@@ -30,7 +28,6 @@ model Dispute {
   openedBy    User        @relation("DisputeOpenedBy", fields: [openedById], references: [id], onDelete: Restrict)
   resolvedBy  User?       @relation("DisputeResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
 
-  /// at most one unresolved dispute per seller order
   @@unique([sellerOrderId], where: raw("status <> 'RESOLVED'"), map: "disputes_active_per_seller_order_key")
   @@index([sellerOrderId])
   @@index([status, createdAt])

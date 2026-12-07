@@ -1,5 +1,3 @@
-// ── analytics read models (filled by event consumers, no FKs on purpose) ──
-
 model AnalyticsDailySellerSales {
   day              DateTime @db.Date
   sellerId         String   @map("seller_id") @db.Uuid
@@ -26,7 +24,6 @@ model AnalyticsDailyProductSales {
   @@map("analytics_daily_product_sales")
 }
 
-/// cart → order conversion
 model AnalyticsDailyFunnel {
   day          DateTime @id @db.Date
   cartsCreated Int      @default(0) @map("carts_created")

@@ -1,0 +1,61 @@
+import { QUEUE, type QueueName } from './queue.constants.js';
+
+export const DOMAIN_EVENT = {
+  SELLER_APPROVED: 'seller.approved',
+  SELLER_REJECTED: 'seller.rejected',
+  CATEGORY_CHANGED: 'category.changed',
+  PRODUCT_CREATED: 'product.created',
+  PRODUCT_UPDATED: 'product.updated',
+  PRODUCT_DELETED: 'product.deleted',
+  PRODUCT_STOCK_CHANGED: 'product.stock_changed',
+  CART_CREATED: 'cart.created',
+  ORDER_PLACED: 'order.placed',
+  PAYMENT_CAPTURED: 'payment.captured',
+  PAYMENT_FAILED: 'payment.failed',
+  SELLER_ORDER_CREATED: 'seller_order.created',
+  SELLER_ORDER_STATUS_CHANGED: 'seller_order.status_changed',
+  SELLER_ORDER_REFUNDED: 'seller_order.refunded',
+  AUCTION_BID_PLACED: 'auction.bid_placed',
+  AUCTION_WON: 'auction.won',
+  AUCTION_UNSOLD: 'auction.unsold',
+  AUCTION_CHECKOUT_EXPIRED: 'auction.checkout_expired',
+  REVIEW_CREATED: 'review.created',
+  DISPUTE_OPENED: 'dispute.opened',
+  DISPUTE_RESOLVED: 'dispute.resolved',
+} as const;
+export type DomainEventType = (typeof DOMAIN_EVENT)[keyof typeof DOMAIN_EVENT];
+
+export const EVENT_ROUTING: Readonly<
+  Record<DomainEventType, readonly QueueName[]>
+> = {
+  'seller.approved': [QUEUE.SEARCH_SYNC, QUEUE.NOTIFICATIONS],
+  'seller.rejected': [QUEUE.NOTIFICATIONS],
+  'category.changed': [QUEUE.SEARCH_SYNC, QUEUE.CACHE_INVALIDATION],
+  'product.created': [QUEUE.SEARCH_SYNC, QUEUE.CACHE_INVALIDATION],
+  'product.updated': [QUEUE.SEARCH_SYNC, QUEUE.CACHE_INVALIDATION],
+  'product.deleted': [QUEUE.SEARCH_SYNC, QUEUE.CACHE_INVALIDATION, QUEUE.CART],
+  'product.stock_changed': [
+    QUEUE.SEARCH_SYNC,
+    QUEUE.CACHE_INVALIDATION,
+    QUEUE.NOTIFICATIONS,
+  ],
+  'cart.created': [QUEUE.ANALYTICS],
+  'order.placed': [QUEUE.PAYMENTS, QUEUE.ANALYTICS],
+  'payment.captured': [QUEUE.ORDERS, QUEUE.ANALYTICS],
+  'payment.failed': [QUEUE.ORDERS, QUEUE.NOTIFICATIONS],
+  'seller_order.created': [QUEUE.ORDERS, QUEUE.BIDDING, QUEUE.NOTIFICATIONS],
+  'seller_order.status_changed': [QUEUE.NOTIFICATIONS, QUEUE.ANALYTICS],
+  'seller_order.refunded': [QUEUE.NOTIFICATIONS, QUEUE.ANALYTICS],
+  'auction.bid_placed': [QUEUE.SEARCH_SYNC, QUEUE.NOTIFICATIONS],
+  'auction.won': [QUEUE.NOTIFICATIONS],
+  'auction.unsold': [QUEUE.SEARCH_SYNC, QUEUE.NOTIFICATIONS],
+  'auction.checkout_expired': [QUEUE.SEARCH_SYNC, QUEUE.NOTIFICATIONS],
+  'review.created': [QUEUE.PRODUCTS],
+  'dispute.opened': [QUEUE.NOTIFICATIONS],
+  'dispute.resolved': [QUEUE.NOTIFICATIONS, QUEUE.ANALYTICS],
+};
+
+export const OUTBOX_DEFAULTS = {
+  POLL_INTERVAL_MS: 200,
+  BATCH_SIZE: 100,
+} as const;

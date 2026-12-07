@@ -1,0 +1,26 @@
+import { API_DEFAULT_VERSION, API_PREFIX } from './app.constants.js';
+
+export const HEADER = {
+  CORRELATION_ID: 'x-correlation-id',
+  IDEMPOTENCY_KEY: 'idempotency-key',
+} as const;
+
+export const CORRELATION_ID_MAX_LENGTH = 128;
+
+export const COOKIE = {
+  REFRESH_TOKEN: 'refresh_token',
+} as const;
+
+export const REFRESH_COOKIE_PATH = `/${API_PREFIX}/v${API_DEFAULT_VERSION}/auth`;
+
+export const IDEMPOTENCY = {
+  KEY_MAX_LENGTH: 128,
+  TTL_MS: 24 * 60 * 60_000,
+  SCOPE: {
+    CHECKOUT: 'checkout',
+    BID: 'bid',
+    REFUND: 'refund',
+  },
+} as const;
+export type IdempotencyScope =
+  (typeof IDEMPOTENCY.SCOPE)[keyof typeof IDEMPOTENCY.SCOPE];

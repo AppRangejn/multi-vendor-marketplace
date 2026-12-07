@@ -1,12 +1,8 @@
-// ── reviews ──────────────────────────────────────────────────
-
-/// Only from verified buyers: tied to the purchased line item.
 model Review {
   id                String   @id @default(uuid(7)) @db.Uuid
   productId         String   @map("product_id") @db.Uuid
   authorId          String   @map("author_id") @db.Uuid
   sellerOrderItemId String   @unique @map("seller_order_item_id") @db.Uuid
-  /// CHECK (rating BETWEEN 1 AND 5)
   rating            Int      @db.SmallInt
   text              String?  @db.VarChar(2000)
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

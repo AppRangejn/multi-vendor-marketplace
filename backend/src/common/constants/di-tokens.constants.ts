@@ -1,0 +1,6 @@
+export const DI_TOKEN = {
+  REDIS_CLIENT: Symbol('REDIS_CLIENT'),
+  MEILI_CLIENT: Symbol('MEILI_CLIENT'),
+  SEARCH_ENGINE: Symbol('SEARCH_ENGINE'),
+  PAYMENT_GATEWAY: Symbol('PAYMENT_GATEWAY'),
+} as const;

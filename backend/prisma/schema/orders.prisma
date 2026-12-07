@@ -1,6 +1,3 @@
-// ── orders ───────────────────────────────────────────────────
-
-/// Aggregated from the seller orders.
 enum OrderStatus {
   PENDING_PAYMENT
   PAYMENT_FAILED
@@ -21,7 +18,6 @@ enum SellerOrderStatus {
   CANCELLED
 }
 
-/// Parent order: one per checkout.
 model Order {
   id               String      @id @default(uuid(7)) @db.Uuid
   customerId       String      @map("customer_id") @db.Uuid
@@ -39,12 +35,10 @@ model Order {
   payment      Payment?
 
   @@index([customerId, createdAt(sort: Desc)])
-  /// payment-timeout sweeper
   @@index([status, createdAt])
   @@map("orders")
 }
 
-/// One per seller in an order; has its own status flow and commission.
 model SellerOrder {
   id               String            @id @default(uuid(7)) @db.Uuid
   orderId          String            @map("order_id") @db.Uuid
@@ -52,9 +46,7 @@ model SellerOrder {
   status           SellerOrderStatus @default(PENDING_PAYMENT)
   subtotal         Int
   refundedAmount   Int               @default(0) @map("refunded_amount")
-  /// commission rate snapshot at checkout, basis points
   commissionBps    Int               @map("commission_bps")
-  /// commission on (subtotal - refunded_amount), recalculated on refund
   commissionAmount Int               @map("commission_amount")
   cancelReason     String?           @map("cancel_reason") @db.VarChar(1000)
   version          Int               @default(1)
@@ -72,12 +64,10 @@ model SellerOrder {
 
   @@unique([orderId, sellerId])
   @@index([sellerId, status, createdAt(sort: Desc)])
-  /// payout settlement: completed seller orders past the hold period
   @@index([status, completedAt])
   @@map("seller_orders")
 }
 
-/// Line item with price and title snapshots taken at checkout.
 model SellerOrderItem {
   id               String  @id @default(uuid(7)) @db.Uuid
   sellerOrderId    String  @map("seller_order_id") @db.Uuid
@@ -86,7 +76,6 @@ model SellerOrderItem {
   unitPrice        Int     @map("unit_price")
   quantity         Int
   refundedQuantity Int     @default(0) @map("refunded_quantity")
-  /// bought at the winning bid price
   isAuctionWin     Boolean @default(false) @map("is_auction_win")
 
   sellerOrder SellerOrder @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
@@ -94,7 +83,6 @@ model SellerOrderItem {
   review      Review?
 
   @@index([sellerOrderId])
-  /// verified-buyer check for reviews, analytics by product
   @@index([productId])
   @@map("seller_order_items")
 }

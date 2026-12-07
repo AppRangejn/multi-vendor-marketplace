@@ -1,0 +1,47 @@
+import { envSchema, validateEnv } from './env.schema.js';
+
+const validEnv = {
+  FRONTEND_URL: 'http://localhost:5173',
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  REDIS_URL: 'redis://localhost:6379/0',
+  MEILI_URL: 'http://localhost:7700',
+  MEILI_MASTER_KEY: 'a-master-key-of-16+',
+  JWT_ACCESS_SECRET: 'x'.repeat(32),
+  GOOGLE_CALLBACK_URL: 'http://localhost:3000/api/v1/auth/google/callback',
+};
+
+describe('env schema', () => {
+  it('applies defaults and coerces types', () => {
+    const env = validateEnv({
+      ...validEnv,
+      API_PORT: '4000',
+      LOG_PRETTY: 'true',
+      CORS_ORIGINS: 'http://a, http://b',
+    });
+
+    expect(env.API_PORT).toBe(4000);
+    expect(env.LOG_PRETTY).toBe(true);
+    expect(env.CORS_ORIGINS).toEqual(['http://a', 'http://b']);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.PLATFORM_COMMISSION_BPS).toBe(1000);
+  });
+
+  it('fails fast listing every invalid variable', () => {
+    expect(() =>
+      validateEnv({
+        ...validEnv,
+        JWT_ACCESS_SECRET: 'short',
+        DATABASE_URL: 'nope',
+      }),
+    ).toThrow(
+      /JWT_ACCESS_SECRET[\s\S]*DATABASE_URL|DATABASE_URL[\s\S]*JWT_ACCESS_SECRET/,
+    );
+  });
+
+  it('rejects a commission outside 0..10000 bps', () => {
+    expect(
+      envSchema.safeParse({ ...validEnv, PLATFORM_COMMISSION_BPS: '10001' })
+        .success,
+    ).toBe(false);
+  });
+});

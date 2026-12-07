@@ -1,5 +1,3 @@
-// ── payments-ledger ──────────────────────────────────────────
-
 enum PaymentStatus {
   PENDING
   CAPTURED
@@ -36,8 +34,6 @@ model Payment {
   @@map("payments")
 }
 
-/// Append-only. Signed amounts from the seller's side:
-/// SALE +, COMMISSION -, REFUND -, COMMISSION_REVERSAL +, PAYOUT -. Balance = SUM(amount).
 model LedgerEntry {
   id            String          @id @default(uuid(7)) @db.Uuid
   sellerId      String          @map("seller_id") @db.Uuid
@@ -53,13 +49,11 @@ model LedgerEntry {
   payout      Payout?       @relation(fields: [payoutId], references: [id], onDelete: Restrict)
 
   @@index([sellerId, createdAt])
-  /// platform revenue = commissions minus reversals, by period
   @@index([type, createdAt])
   @@index([sellerOrderId])
   @@map("ledger_entries")
 }
 
-/// Mock payouts to sellers.
 model Payout {
   id        String       @id @default(uuid(7)) @db.Uuid
   sellerId  String       @map("seller_id") @db.Uuid
