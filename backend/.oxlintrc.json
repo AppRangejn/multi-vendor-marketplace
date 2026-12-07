@@ -8,7 +8,8 @@
     "typescript/await-thenable": "error",
     "typescript/consistent-type-imports": "off",
     "eslint/no-console": "error",
-    "eslint/eqeqeq": "error"
+    "eslint/eqeqeq": "error",
+    "unicorn/no-empty-file": "off"
   },
   "overrides": [
     {

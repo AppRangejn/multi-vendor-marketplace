@@ -1,30 +1,6 @@
-import { fileURLToPath } from 'node:url';
-import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { buildTestEnv } from './test/utils/test-env.js';
 import { srcAlias } from './vitest.shared.js';
-
-function testEnv(): Record<string, string> {
-  const rootDir = fileURLToPath(new URL('..', import.meta.url));
-  const env = { ...loadEnv('', rootDir, ''), ...process.env } as Record<
-    string,
-    string
-  >;
-
-  const db = new URL(env.DATABASE_URL);
-  if (!db.pathname.endsWith('_test')) db.pathname += '_test';
-  const redis = new URL(env.REDIS_URL);
-  redis.pathname = '/1';
-
-  return {
-    ...env,
-    NODE_ENV: 'test',
-    LOG_LEVEL: 'warn',
-    LOG_PRETTY: 'false',
-    DATABASE_URL: db.toString(),
-    REDIS_URL: redis.toString(),
-    SEARCH_INDEX_PREFIX: 'test',
-  };
-}
 
 export default defineConfig({
   resolve: { alias: srcAlias },
@@ -32,7 +8,8 @@ export default defineConfig({
     globals: true,
     include: ['test/**/*.e2e-spec.ts'],
     passWithNoTests: true,
-    env: testEnv(),
+    env: buildTestEnv(),
+    globalSetup: ['./test/utils/global-setup.ts'],
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 60_000,

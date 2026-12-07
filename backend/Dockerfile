@@ -3,7 +3,8 @@
 # ── base ─────────────────────────────────────────────────────
 FROM node:22-alpine AS base
 # npm 10 crashes on vitest's peer cycle (arborist "edgesOut"); npm 11 is required.
-RUN npm install -g npm@11 && apk add --no-cache tini
+ENV PRISMA_HIDE_UPDATE_MESSAGE=1
+RUN npm install -g npm@11
 WORKDIR /app
 
 # ── deps: all dependencies, cached by lockfile ───────────────
@@ -27,7 +28,6 @@ ENV NODE_ENV=production
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
-USER node
+USER 1000
 EXPOSE 3000
-ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "dist/main.js"]

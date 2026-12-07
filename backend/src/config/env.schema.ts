@@ -26,6 +26,10 @@ export const envSchema = z.object({
   WORKER_METRICS_PORT: z.coerce.number().int().positive().default(3001),
   CORS_ORIGINS: csv,
   FRONTEND_URL: z.url(),
+  SWAGGER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   LOG_LEVEL: z
     .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'])
     .default('info'),

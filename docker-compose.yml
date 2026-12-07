@@ -25,6 +25,7 @@ x-backend: &backend
       condition: service_healthy
     migrate:
       condition: service_completed_successfully
+  init: true
   restart: unless-stopped
 
 services:
@@ -99,6 +100,12 @@ services:
     environment:
       <<: *backend-env
       API_PORT: '3000'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/health']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   # BullMQ consumers, outbox relay, auction closer, scheduled sweeps + /metrics
   worker:
@@ -109,6 +116,12 @@ services:
     environment:
       <<: *backend-env
       WORKER_METRICS_PORT: '3001'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3001/health']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   prometheus:
     image: prom/prometheus:latest
@@ -117,7 +130,11 @@ services:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
       - '9090:9090'
-    depends_on: [api, worker]
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
 
 volumes:
   postgres-data:

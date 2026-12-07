@@ -14,6 +14,7 @@ model Auction {
   currentPrice     Int           @map("current_price")
   leadingBidderId  String?       @map("leading_bidder_id") @db.Uuid
   bidsCount        Int           @default(0) @map("bids_count")
+  round            Int           @default(1)
   startsAt         DateTime      @map("starts_at") @db.Timestamptz(3)
   endsAt           DateTime      @map("ends_at") @db.Timestamptz(3)
   status           AuctionStatus @default(SCHEDULED)
@@ -39,12 +40,13 @@ model Bid {
   auctionId String   @map("auction_id") @db.Uuid
   bidderId  String   @map("bidder_id") @db.Uuid
   amount    Int
+  round     Int
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   auction Auction @relation(fields: [auctionId], references: [productId], onDelete: Cascade)
   bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
 
-  @@index([auctionId, amount(sort: Desc)])
+  @@index([auctionId, round, amount(sort: Desc)])
   @@index([bidderId, createdAt(sort: Desc)])
   @@map("bids")
 }

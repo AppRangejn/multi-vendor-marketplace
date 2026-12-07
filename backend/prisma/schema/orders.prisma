@@ -7,6 +7,7 @@ enum OrderStatus {
   SHIPPED
   COMPLETED
   CANCELLED
+  REFUNDED
 }
 
 enum SellerOrderStatus {
@@ -16,6 +17,7 @@ enum SellerOrderStatus {
   SHIPPED
   COMPLETED
   CANCELLED
+  REFUNDED
 }
 
 model Order {
@@ -78,9 +80,10 @@ model SellerOrderItem {
   refundedQuantity Int     @default(0) @map("refunded_quantity")
   isAuctionWin     Boolean @default(false) @map("is_auction_win")
 
-  sellerOrder SellerOrder @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
-  product     Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sellerOrder SellerOrder   @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+  product     Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
   review      Review?
+  ledger      LedgerEntry[]
 
   @@index([sellerOrderId])
   @@index([productId])

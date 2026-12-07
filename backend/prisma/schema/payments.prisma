@@ -35,22 +35,25 @@ model Payment {
 }
 
 model LedgerEntry {
-  id            String          @id @default(uuid(7)) @db.Uuid
-  sellerId      String          @map("seller_id") @db.Uuid
-  sellerOrderId String?         @map("seller_order_id") @db.Uuid
-  payoutId      String?         @map("payout_id") @db.Uuid
-  type          LedgerEntryType
-  amount        Int
-  currency      String          @default("UAH") @db.Char(3)
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                String          @id @default(uuid(7)) @db.Uuid
+  sellerId          String          @map("seller_id") @db.Uuid
+  sellerOrderId     String?         @map("seller_order_id") @db.Uuid
+  payoutId          String?         @map("payout_id") @db.Uuid
+  sellerOrderItemId String?         @map("seller_order_item_id") @db.Uuid
+  type              LedgerEntryType
+  amount            Int
+  currency          String          @default("UAH") @db.Char(3)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  seller      SellerProfile @relation(fields: [sellerId], references: [userId], onDelete: Restrict)
-  sellerOrder SellerOrder?  @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
-  payout      Payout?       @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  seller          SellerProfile    @relation(fields: [sellerId], references: [userId], onDelete: Restrict)
+  sellerOrder     SellerOrder?     @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  payout          Payout?          @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  sellerOrderItem SellerOrderItem? @relation(fields: [sellerOrderItemId], references: [id], onDelete: Restrict)
 
   @@index([sellerId, createdAt])
   @@index([type, createdAt])
   @@index([sellerOrderId])
+  @@index([sellerOrderItemId])
   @@map("ledger_entries")
 }
 
