@@ -3,8 +3,15 @@ import { fileURLToPath } from 'node:url';
 import { buildTestEnv } from './test-env.js';
 
 const outputOf = (error: unknown): string => {
-  const { stdout, stderr } = error as { stdout?: Buffer; stderr?: Buffer };
-  return [stdout?.toString(), stderr?.toString()].filter(Boolean).join('\n');
+  const { stdout, stderr, message } = error as {
+    stdout?: Buffer;
+    stderr?: Buffer;
+    message?: string;
+  };
+  const output = [stdout?.toString(), stderr?.toString()]
+    .filter(Boolean)
+    .join('\n');
+  return output || message || String(error);
 };
 
 export default function setup(): void {

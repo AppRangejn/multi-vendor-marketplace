@@ -9,9 +9,11 @@ export const CORRELATION_ID_MAX_LENGTH = 128;
 
 export const COOKIE = {
   REFRESH_TOKEN: 'refresh_token',
+  OAUTH_STATE: 'oauth_state',
 } as const;
 
 export const REFRESH_COOKIE_PATH = `/${API_PREFIX}/v${API_DEFAULT_VERSION}/auth`;
+export const OAUTH_STATE_COOKIE_PATH = `${REFRESH_COOKIE_PATH}/google`;
 
 export const IDEMPOTENCY = {
   KEY_MAX_LENGTH: 128,

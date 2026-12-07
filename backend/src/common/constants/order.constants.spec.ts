@@ -26,12 +26,12 @@ describe('seller order state machine', () => {
     }
   });
 
-  it('keeps unshipped orders cancellable but not refundable', () => {
+  it('lets paid unshipped orders be both cancelled and refunded', () => {
     for (const status of [
       SELLER_ORDER_STATUS.NEW,
       SELLER_ORDER_STATUS.PROCESSING,
     ]) {
-      expect(REFUNDABLE_STATUSES).not.toContain(status);
+      expect(REFUNDABLE_STATUSES).toContain(status);
       expect(SELLER_ORDER_TRANSITIONS[status]).toContain(
         SELLER_ORDER_STATUS.CANCELLED,
       );

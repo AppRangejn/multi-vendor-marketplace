@@ -81,7 +81,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const error = this.map(exception);
 
-    if (error.statusCode >= 500) {
+    if (error.statusCode >= 500 && !(exception instanceof AppException)) {
       this.logger.error(
         { err: exception, path: request.url, method: request.method },
         'Unhandled exception',

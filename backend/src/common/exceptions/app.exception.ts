@@ -66,3 +66,12 @@ export class RequestValidationException extends AppException {
     );
   }
 }
+
+export class ServiceUnavailableException extends AppException {
+  constructor(
+    message = 'Service unavailable',
+    code: ErrorCode = ERROR_CODE.SERVICE_UNAVAILABLE,
+  ) {
+    super(code, message, HttpStatus.SERVICE_UNAVAILABLE);
+  }
+}

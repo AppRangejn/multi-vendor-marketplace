@@ -1,15 +1,30 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { AllExceptionsFilter } from '#common/filters/all-exceptions.filter.js';
+import { RolesGuard } from '#common/guards/roles.guard.js';
 import { createValidationPipe } from '#common/pipes/validation.pipe.js';
 import { HealthModule } from '#infrastructure/health/health.module.js';
 import { InfrastructureModule } from '#infrastructure/infrastructure.module.js';
+import { AppThrottlerGuard } from '#infrastructure/rate-limit/app-throttler.guard.js';
+import { RateLimitModule } from '#infrastructure/rate-limit/rate-limit.module.js';
+import { AuthModule } from '#modules/auth/auth.module.js';
+import { JwtAuthGuard } from '#modules/auth/guards/jwt-auth.guard.js';
+import { UsersModule } from '#modules/users/users.module.js';
 
 @Module({
-  imports: [InfrastructureModule, HealthModule],
+  imports: [
+    InfrastructureModule,
+    RateLimitModule,
+    HealthModule,
+    UsersModule,
+    AuthModule,
+  ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_PIPE, useFactory: createValidationPipe },
+    { provide: APP_GUARD, useExisting: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })
 export class AppModule {}

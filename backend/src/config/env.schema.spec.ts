@@ -59,10 +59,36 @@ describe('env schema', () => {
     ).toBe(expected);
   });
 
-  it('rejects an unparseable SWAGGER_ENABLED', () => {
+  it.each(['maybe', 'yes', 'on', 'enabled', 'n'])(
+    'rejects SWAGGER_ENABLED=%s outside the strict true/1/false/0 set',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...validEnv, SWAGGER_ENABLED: value }),
+      ).toThrow(/SWAGGER_ENABLED/);
+    },
+  );
+
+  it.each([
+    ['30s', 30],
+    ['15m', 900],
+    ['2h', 7200],
+    ['1d', 86_400],
+  ])('converts JWT_ACCESS_TTL=%s to %i seconds', (value, seconds) => {
+    expect(
+      validateEnv({ ...validEnv, JWT_ACCESS_TTL: value }).JWT_ACCESS_TTL,
+    ).toBe(seconds);
+  });
+
+  it('rejects a malformed JWT_ACCESS_TTL', () => {
     expect(() =>
-      validateEnv({ ...validEnv, SWAGGER_ENABLED: 'maybe' }),
-    ).toThrow(/SWAGGER_ENABLED/);
+      validateEnv({ ...validEnv, JWT_ACCESS_TTL: '15 minutes' }),
+    ).toThrow(/JWT_ACCESS_TTL/);
+  });
+
+  it('rejects LOG_PRETTY=yes', () => {
+    expect(() => validateEnv({ ...validEnv, LOG_PRETTY: 'yes' })).toThrow(
+      /LOG_PRETTY/,
+    );
   });
 
   it('rejects a commission outside 0..10000 bps', () => {

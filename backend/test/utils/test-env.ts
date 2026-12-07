@@ -21,5 +21,8 @@ export function buildTestEnv(): Record<string, string> {
     DATABASE_URL: db.toString(),
     REDIS_URL: redis.toString(),
     SEARCH_INDEX_PREFIX: 'test',
+    GOOGLE_CLIENT_ID: 'e2e-google-client-id',
+    GOOGLE_CLIENT_SECRET: 'e2e-google-client-secret',
+    COOKIE_SECURE: 'false',
   };
 }

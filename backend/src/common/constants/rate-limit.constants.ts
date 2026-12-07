@@ -1,6 +1,9 @@
 export const THROTTLE = {
   DEFAULT: { name: 'default', ttl: 60_000, limit: 100 },
   LOGIN: { name: 'login', ttl: 60_000, limit: 5 },
+  REGISTER: { name: 'register', ttl: 60_000, limit: 10 },
   BID: { name: 'bid', ttl: 10_000, limit: 20 },
   CHECKOUT: { name: 'checkout', ttl: 60_000, limit: 10 },
 } as const;
+
+export const THROTTLE_KEY_PREFIX = 'throttle';

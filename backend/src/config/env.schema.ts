@@ -1,11 +1,25 @@
 import { z } from 'zod';
 import {
   DEFAULT_COMMISSION_BPS,
+  DURATION_PATTERN,
+  DURATION_UNIT_SECONDS,
   NODE_ENV,
   OUTBOX_DEFAULTS,
 } from '#common/constants/index.js';
 
-const bool = z.stringbool().default(false);
+const strictBool = () =>
+  z.stringbool({ truthy: ['true', '1'], falsy: ['false', '0'] });
+const bool = strictBool().default(false);
+
+const duration = (fallback: string) =>
+  z
+    .string()
+    .regex(DURATION_PATTERN, 'Expected a duration like 30s, 15m, 1h or 7d')
+    .default(fallback)
+    .transform((value) => {
+      const [, amount, unit] = DURATION_PATTERN.exec(value) ?? [];
+      return Number(amount) * DURATION_UNIT_SECONDS[unit];
+    });
 
 const csv = z
   .string()
@@ -23,7 +37,7 @@ const envObjectSchema = z.object({
   WORKER_METRICS_PORT: z.coerce.number().int().positive().default(3001),
   CORS_ORIGINS: csv,
   FRONTEND_URL: z.url(),
-  SWAGGER_ENABLED: z.stringbool().optional(),
+  SWAGGER_ENABLED: strictBool().optional(),
   LOG_LEVEL: z
     .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'])
     .default('info'),
@@ -35,7 +49,7 @@ const envObjectSchema = z.object({
   MEILI_MASTER_KEY: z.string().min(16),
   SEARCH_INDEX_PREFIX: z.string().min(1).default('dev'),
   JWT_ACCESS_SECRET: z.string().min(32),
-  JWT_ACCESS_TTL: z.string().default('15m'),
+  JWT_ACCESS_TTL: duration('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   COOKIE_SECURE: bool,
   GOOGLE_CLIENT_ID: z.string().default(''),

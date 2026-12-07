@@ -10,6 +10,7 @@ import { ERROR_CODE } from '#common/constants/index.js';
 import {
   BusinessRuleException,
   EntityNotFoundException,
+  ServiceUnavailableException,
 } from '#common/exceptions/app.exception.js';
 import { Prisma } from '#generated/prisma/client.js';
 import type { MetricsService } from '#infrastructure/observability/metrics.service.js';
@@ -129,5 +130,19 @@ describe('AllExceptionsFilter', () => {
       statusCode: 500,
       code: ERROR_CODE.INTERNAL,
     });
+  });
+
+  it('logs unexpected errors but not deliberate 5xx AppExceptions', () => {
+    const { filter, host } = setup();
+    const logError = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    logError.mockClear();
+
+    filter.catch(new ServiceUnavailableException('Provider disabled'), host);
+    expect(logError).not.toHaveBeenCalled();
+
+    filter.catch(new Error('boom'), host);
+    expect(logError).toHaveBeenCalledTimes(1);
   });
 });

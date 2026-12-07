@@ -2,9 +2,11 @@ import { Controller, Get, type INestApplication, Query } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { ERROR_CODE, HEADER } from '../../src/common/constants/index.js';
+import { Public } from '../../src/common/decorators/public.decorator.js';
 import { PaginationQueryDto } from '../../src/common/dto/pagination-query.dto.js';
 import { createTestApp } from '../utils/create-test-app.js';
 
+@Public()
 @Controller('probe')
 class ProbeController {
   @Get()
@@ -29,11 +31,11 @@ describe('App foundation (e2e)', () => {
     await app.close();
   });
 
-  it('GET /health reports the database as up', async () => {
+  it('GET /health reports the database and redis as up', async () => {
     const res = await request(app.getHttpServer()).get('/health').expect(200);
     expect(res.body).toMatchObject({
       status: 'ok',
-      info: { database: { status: 'up' } },
+      info: { database: { status: 'up' }, redis: { status: 'up' } },
     });
   });
 
