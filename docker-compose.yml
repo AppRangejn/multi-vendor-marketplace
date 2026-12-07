@@ -13,6 +13,7 @@ x-backend: &backend
   environment: &backend-env
     NODE_ENV: production
     LOG_PRETTY: 'false'
+    SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
     DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
     REDIS_URL: redis://redis:6379/0
     MEILI_URL: http://meilisearch:7700
@@ -25,7 +26,6 @@ x-backend: &backend
       condition: service_healthy
     migrate:
       condition: service_completed_successfully
-  init: true
   restart: unless-stopped
 
 services:

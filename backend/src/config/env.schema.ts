@@ -5,10 +5,7 @@ import {
   OUTBOX_DEFAULTS,
 } from '#common/constants/index.js';
 
-const bool = z
-  .enum(['true', 'false'])
-  .default('false')
-  .transform((v) => v === 'true');
+const bool = z.stringbool().default(false);
 
 const csv = z
   .string()
@@ -20,16 +17,13 @@ const csv = z
       .filter(Boolean),
   );
 
-export const envSchema = z.object({
+const envObjectSchema = z.object({
   NODE_ENV: z.enum(NODE_ENV).default(NODE_ENV.DEVELOPMENT),
   API_PORT: z.coerce.number().int().positive().default(3000),
   WORKER_METRICS_PORT: z.coerce.number().int().positive().default(3001),
   CORS_ORIGINS: csv,
   FRONTEND_URL: z.url(),
-  SWAGGER_ENABLED: z
-    .enum(['true', 'false'])
-    .default('true')
-    .transform((v) => v === 'true'),
+  SWAGGER_ENABLED: z.stringbool().optional(),
   LOG_LEVEL: z
     .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'])
     .default('info'),
@@ -65,6 +59,11 @@ export const envSchema = z.object({
     .positive()
     .default(OUTBOX_DEFAULTS.BATCH_SIZE),
 });
+
+export const envSchema = envObjectSchema.transform((env) => ({
+  ...env,
+  SWAGGER_ENABLED: env.SWAGGER_ENABLED ?? env.NODE_ENV !== NODE_ENV.PRODUCTION,
+}));
 
 export type Env = z.infer<typeof envSchema>;
 

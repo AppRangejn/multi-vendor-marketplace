@@ -46,6 +46,7 @@ model Bid {
   auction Auction @relation(fields: [auctionId], references: [productId], onDelete: Cascade)
   bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
 
+  @@index([auctionId, amount(sort: Desc)])
   @@index([auctionId, round, amount(sort: Desc)])
   @@index([bidderId, createdAt(sort: Desc)])
   @@map("bids")

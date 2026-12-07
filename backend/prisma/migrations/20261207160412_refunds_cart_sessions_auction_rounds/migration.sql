@@ -11,7 +11,11 @@ DROP INDEX "bids_auction_id_amount_idx";
 ALTER TABLE "auctions" ADD COLUMN     "round" INTEGER NOT NULL DEFAULT 1;
 
 -- AlterTable
-ALTER TABLE "bids" ADD COLUMN     "round" INTEGER NOT NULL;
+ALTER TABLE "bids" ADD COLUMN     "round" INTEGER NOT NULL DEFAULT 1;
+
+UPDATE "bids" SET "round" = "auctions"."round" FROM "auctions" WHERE "auctions"."product_id" = "bids"."auction_id";
+
+ALTER TABLE "bids" ALTER COLUMN "round" DROP DEFAULT;
 
 -- AlterTable
 ALTER TABLE "carts" ADD COLUMN     "session_started_at" TIMESTAMPTZ(3);

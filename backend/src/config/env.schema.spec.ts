@@ -38,6 +38,33 @@ describe('env schema', () => {
     );
   });
 
+  it.each([
+    ['TRUE', true],
+    ['1', true],
+    ['false', false],
+    ['0', false],
+  ])('parses SWAGGER_ENABLED=%s case-insensitively', (value, expected) => {
+    expect(
+      validateEnv({ ...validEnv, SWAGGER_ENABLED: value }).SWAGGER_ENABLED,
+    ).toBe(expected);
+  });
+
+  it.each([
+    ['production', false],
+    ['development', true],
+    ['test', true],
+  ])('defaults SWAGGER_ENABLED for NODE_ENV=%s to %s', (nodeEnv, expected) => {
+    expect(
+      validateEnv({ ...validEnv, NODE_ENV: nodeEnv }).SWAGGER_ENABLED,
+    ).toBe(expected);
+  });
+
+  it('rejects an unparseable SWAGGER_ENABLED', () => {
+    expect(() =>
+      validateEnv({ ...validEnv, SWAGGER_ENABLED: 'maybe' }),
+    ).toThrow(/SWAGGER_ENABLED/);
+  });
+
   it('rejects a commission outside 0..10000 bps', () => {
     expect(
       envSchema.safeParse({ ...validEnv, PLATFORM_COMMISSION_BPS: '10001' })
