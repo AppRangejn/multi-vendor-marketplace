@@ -1,0 +1,77 @@
+// ── payments-ledger ──────────────────────────────────────────
+
+enum PaymentStatus {
+  PENDING
+  CAPTURED
+  FAILED
+}
+
+enum LedgerEntryType {
+  SALE
+  COMMISSION
+  REFUND
+  COMMISSION_REVERSAL
+  PAYOUT
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model Payment {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  orderId       String        @unique @map("order_id") @db.Uuid
+  status        PaymentStatus @default(PENDING)
+  amount        Int
+  currency      String        @default("UAH") @db.Char(3)
+  providerRef   String?       @map("provider_ref") @db.VarChar(255)
+  failureReason String?       @map("failure_reason") @db.VarChar(255)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+/// Append-only. Signed amounts from the seller's side:
+/// SALE +, COMMISSION -, REFUND -, COMMISSION_REVERSAL +, PAYOUT -. Balance = SUM(amount).
+model LedgerEntry {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  sellerId      String          @map("seller_id") @db.Uuid
+  sellerOrderId String?         @map("seller_order_id") @db.Uuid
+  payoutId      String?         @map("payout_id") @db.Uuid
+  type          LedgerEntryType
+  amount        Int
+  currency      String          @default("UAH") @db.Char(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  seller      SellerProfile @relation(fields: [sellerId], references: [userId], onDelete: Restrict)
+  sellerOrder SellerOrder?  @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  payout      Payout?       @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+
+  @@index([sellerId, createdAt])
+  /// platform revenue = commissions minus reversals, by period
+  @@index([type, createdAt])
+  @@index([sellerOrderId])
+  @@map("ledger_entries")
+}
+
+/// Mock payouts to sellers.
+model Payout {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  sellerId  String       @map("seller_id") @db.Uuid
+  amount    Int
+  currency  String       @default("UAH") @db.Char(3)
+  status    PayoutStatus @default(PENDING)
+  paidAt    DateTime?    @map("paid_at") @db.Timestamptz(3)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  seller  SellerProfile @relation(fields: [sellerId], references: [userId], onDelete: Restrict)
+  entries LedgerEntry[]
+
+  @@index([sellerId, createdAt(sort: Desc)])
+  @@map("payouts")
+}

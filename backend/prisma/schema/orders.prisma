@@ -1,0 +1,100 @@
+// ── orders ───────────────────────────────────────────────────
+
+/// Aggregated from the seller orders.
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAYMENT_FAILED
+  NEW
+  PROCESSING
+  PARTIALLY_SHIPPED
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum SellerOrderStatus {
+  PENDING_PAYMENT
+  NEW
+  PROCESSING
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+/// Parent order: one per checkout.
+model Order {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  customerId       String      @map("customer_id") @db.Uuid
+  status           OrderStatus @default(PENDING_PAYMENT)
+  totalAmount      Int         @map("total_amount")
+  refundedAmount   Int         @default(0) @map("refunded_amount")
+  currency         String      @default("UAH") @db.Char(3)
+  hasCancellations Boolean     @default(false) @map("has_cancellations")
+  version          Int         @default(1)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer     User          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  sellerOrders SellerOrder[]
+  payment      Payment?
+
+  @@index([customerId, createdAt(sort: Desc)])
+  /// payment-timeout sweeper
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+/// One per seller in an order; has its own status flow and commission.
+model SellerOrder {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  orderId          String            @map("order_id") @db.Uuid
+  sellerId         String            @map("seller_id") @db.Uuid
+  status           SellerOrderStatus @default(PENDING_PAYMENT)
+  subtotal         Int
+  refundedAmount   Int               @default(0) @map("refunded_amount")
+  /// commission rate snapshot at checkout, basis points
+  commissionBps    Int               @map("commission_bps")
+  /// commission on (subtotal - refunded_amount), recalculated on refund
+  commissionAmount Int               @map("commission_amount")
+  cancelReason     String?           @map("cancel_reason") @db.VarChar(1000)
+  version          Int               @default(1)
+  shippedAt        DateTime?         @map("shipped_at") @db.Timestamptz(3)
+  completedAt      DateTime?         @map("completed_at") @db.Timestamptz(3)
+  cancelledAt      DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order    Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller   SellerProfile     @relation(fields: [sellerId], references: [userId], onDelete: Restrict)
+  items    SellerOrderItem[]
+  ledger   LedgerEntry[]
+  disputes Dispute[]
+
+  @@unique([orderId, sellerId])
+  @@index([sellerId, status, createdAt(sort: Desc)])
+  /// payout settlement: completed seller orders past the hold period
+  @@index([status, completedAt])
+  @@map("seller_orders")
+}
+
+/// Line item with price and title snapshots taken at checkout.
+model SellerOrderItem {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  sellerOrderId    String  @map("seller_order_id") @db.Uuid
+  productId        String  @map("product_id") @db.Uuid
+  titleSnapshot    String  @map("title_snapshot") @db.VarChar(200)
+  unitPrice        Int     @map("unit_price")
+  quantity         Int
+  refundedQuantity Int     @default(0) @map("refunded_quantity")
+  /// bought at the winning bid price
+  isAuctionWin     Boolean @default(false) @map("is_auction_win")
+
+  sellerOrder SellerOrder @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  review      Review?
+
+  @@index([sellerOrderId])
+  /// verified-buyer check for reviews, analytics by product
+  @@index([productId])
+  @@map("seller_order_items")
+}

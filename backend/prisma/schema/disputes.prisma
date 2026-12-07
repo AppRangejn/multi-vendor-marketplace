@@ -1,0 +1,38 @@
+// ── disputes ─────────────────────────────────────────────────
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+}
+
+enum DisputeResolution {
+  FULL_REFUND
+  PARTIAL_REFUND
+  REJECTED
+}
+
+model Dispute {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  sellerOrderId  String             @map("seller_order_id") @db.Uuid
+  openedById     String             @map("opened_by_id") @db.Uuid
+  status         DisputeStatus      @default(OPEN)
+  reason         String             @db.VarChar(2000)
+  resolution     DisputeResolution?
+  refundAmount   Int?               @map("refund_amount")
+  resolutionNote String?            @map("resolution_note") @db.VarChar(2000)
+  resolvedById   String?            @map("resolved_by_id") @db.Uuid
+  resolvedAt     DateTime?          @map("resolved_at") @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sellerOrder SellerOrder @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  openedBy    User        @relation("DisputeOpenedBy", fields: [openedById], references: [id], onDelete: Restrict)
+  resolvedBy  User?       @relation("DisputeResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  /// at most one unresolved dispute per seller order
+  @@unique([sellerOrderId], where: raw("status <> 'RESOLVED'"), map: "disputes_active_per_seller_order_key")
+  @@index([sellerOrderId])
+  @@index([status, createdAt])
+  @@map("disputes")
+}

@@ -1,0 +1,56 @@
+// ── bidding ──────────────────────────────────────────────────
+
+enum AuctionStatus {
+  SCHEDULED
+  ACTIVE
+  AWAITING_CHECKOUT
+  SOLD
+  UNSOLD
+  CHECKOUT_EXPIRED
+}
+
+/// 1:1 with a product of type AUCTION. Bids lock this row (SELECT … FOR UPDATE).
+model Auction {
+  productId        String        @id @map("product_id") @db.Uuid
+  startPrice       Int           @map("start_price")
+  bidStep          Int           @map("bid_step")
+  /// start price until the first bid, then the highest bid
+  currentPrice     Int           @map("current_price")
+  leadingBidderId  String?       @map("leading_bidder_id") @db.Uuid
+  bidsCount        Int           @default(0) @map("bids_count")
+  startsAt         DateTime      @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime      @map("ends_at") @db.Timestamptz(3)
+  status           AuctionStatus @default(SCHEDULED)
+  winnerId         String?       @map("winner_id") @db.Uuid
+  checkoutDeadline DateTime?     @map("checkout_deadline") @db.Timestamptz(3)
+  version          Int           @default(1)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  leadingBidder User?   @relation("AuctionLeadingBidder", fields: [leadingBidderId], references: [id], onDelete: SetNull)
+  winner        User?   @relation("AuctionWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  bids          Bid[]
+
+  /// close sweeper: ACTIVE auctions past their deadline
+  @@index([status, endsAt])
+  /// expiry sweeper: winners who did not check out
+  @@index([status, checkoutDeadline])
+  @@index([winnerId])
+  @@map("auctions")
+}
+
+model Bid {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  auctionId String   @map("auction_id") @db.Uuid
+  bidderId  String   @map("bidder_id") @db.Uuid
+  amount    Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  auction Auction @relation(fields: [auctionId], references: [productId], onDelete: Cascade)
+  bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+
+  @@index([auctionId, amount(sort: Desc)])
+  @@index([bidderId, createdAt(sort: Desc)])
+  @@map("bids")
+}

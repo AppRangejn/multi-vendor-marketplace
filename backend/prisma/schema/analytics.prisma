@@ -1,0 +1,37 @@
+// ── analytics read models (filled by event consumers, no FKs on purpose) ──
+
+model AnalyticsDailySellerSales {
+  day              DateTime @db.Date
+  sellerId         String   @map("seller_id") @db.Uuid
+  ordersCount      Int      @default(0) @map("orders_count")
+  unitsSold        Int      @default(0) @map("units_sold")
+  grossAmount      Int      @default(0) @map("gross_amount")
+  refundedAmount   Int      @default(0) @map("refunded_amount")
+  commissionAmount Int      @default(0) @map("commission_amount")
+
+  @@id([day, sellerId])
+  @@index([sellerId, day])
+  @@map("analytics_daily_seller_sales")
+}
+
+model AnalyticsDailyProductSales {
+  day         DateTime @db.Date
+  productId   String   @map("product_id") @db.Uuid
+  sellerId    String   @map("seller_id") @db.Uuid
+  unitsSold   Int      @default(0) @map("units_sold")
+  grossAmount Int      @default(0) @map("gross_amount")
+
+  @@id([day, productId])
+  @@index([sellerId, day])
+  @@map("analytics_daily_product_sales")
+}
+
+/// cart → order conversion
+model AnalyticsDailyFunnel {
+  day          DateTime @id @db.Date
+  cartsCreated Int      @default(0) @map("carts_created")
+  ordersPlaced Int      @default(0) @map("orders_placed")
+  ordersPaid   Int      @default(0) @map("orders_paid")
+
+  @@map("analytics_daily_funnel")
+}

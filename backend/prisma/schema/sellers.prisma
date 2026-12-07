@@ -1,0 +1,30 @@
+// ── sellers ──────────────────────────────────────────────────
+
+enum SellerApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Seller application and store profile. A user gets the SELLER role on approval.
+model SellerProfile {
+  userId       String                  @id @map("user_id") @db.Uuid
+  storeName    String                  @unique @map("store_name") @db.Citext
+  description  String?                 @db.Text
+  status       SellerApplicationStatus @default(PENDING)
+  rejectReason String?                 @map("reject_reason") @db.VarChar(1000)
+  reviewedById String?                 @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?               @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User          @relation("SellerProfileOwner", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy   User?         @relation("SellerProfileReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  products     Product[]
+  sellerOrders SellerOrder[]
+  ledger       LedgerEntry[]
+  payouts      Payout[]
+
+  @@index([status, createdAt])
+  @@map("seller_profiles")
+}
