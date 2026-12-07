@@ -1,0 +1,26 @@
+node_modules
+
+dist
+storybook-static
+coverage
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+backend/uploads
+backend/src/generated
+
+*.log
+
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+playwright-report/
+test-results/
+
+# k6 results
+load-tests/results/

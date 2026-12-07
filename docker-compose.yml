@@ -1,0 +1,125 @@
+name: multi-vendor-marketplace
+
+# Local dev:   docker compose up -d postgres redis meilisearch   (then `npm run start:dev` in backend/)
+# Full stack:  docker compose up --build
+# + metrics:   docker compose --profile observability up
+
+x-backend: &backend
+  build:
+    context: ./backend
+    target: runtime
+  image: multi-vendor-marketplace-backend:local
+  env_file: .env
+  environment: &backend-env
+    NODE_ENV: production
+    LOG_PRETTY: 'false'
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    REDIS_URL: redis://redis:6379/0
+    MEILI_URL: http://meilisearch:7700
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    meilisearch:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    # AOF so queued BullMQ jobs survive a restart
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.60
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: 'true'
+    ports:
+      - '127.0.0.1:${MEILI_PORT:-7700}:7700'
+    volumes:
+      - meili-data:/meili_data
+    healthcheck:
+      test: ['CMD', 'curl', '-sf', 'http://localhost:7700/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-off: applies Prisma migrations, then exits. api/worker wait for it.
+  migrate:
+    build:
+      context: ./backend
+      target: build
+    image: multi-vendor-marketplace-backend:build
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  # HTTP API + Swagger + WebSocket gateway + /metrics
+  api:
+    <<: *backend
+    command: ['node', 'dist/main.js']
+    ports:
+      - '${API_PORT:-3000}:3000'
+    environment:
+      <<: *backend-env
+      API_PORT: '3000'
+
+  # BullMQ consumers, outbox relay, auction closer, scheduled sweeps + /metrics
+  worker:
+    <<: *backend
+    command: ['node', 'dist/worker.js']
+    ports:
+      - '${WORKER_METRICS_PORT:-3001}:3001'
+    environment:
+      <<: *backend-env
+      WORKER_METRICS_PORT: '3001'
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: [observability]
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - '9090:9090'
+    depends_on: [api, worker]
+
+volumes:
+  postgres-data:
+  redis-data:
+  meili-data:

@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["dist/**", "src/generated/**", "coverage/**"],
+  "rules": {
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/consistent-type-imports": "off",
+    "eslint/no-console": "error",
+    "eslint/eqeqeq": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.spec.ts", "test/**/*.ts"],
+      "rules": { "typescript/no-explicit-any": "off" }
+    }
+  ],
+  "env": {
+    "node": true
+  }
+}

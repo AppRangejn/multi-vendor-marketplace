@@ -1,0 +1,14 @@
+// Multi-file schema: one *.prisma file per module (users.prisma, orders.prisma, ...).
+// Models are added once the architecture is agreed (see ARCHITECTURE.md §6).
+// Postgres extensions (pg_trgm, citext) are enabled by the first migration.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
