@@ -1,7 +1,7 @@
 name: multi-vendor-marketplace
 
 # Local dev:   docker compose up -d postgres redis meilisearch   (then `npm run start:dev` in backend/)
-# Full stack:  docker compose up --build
+# Full stack:  docker compose up --build   (app on http://localhost:${FRONTEND_PORT:-8080})
 # + metrics:   docker compose --profile observability up
 
 x-backend: &backend
@@ -13,6 +13,9 @@ x-backend: &backend
   environment: &backend-env
     NODE_ENV: production
     LOG_PRETTY: 'false'
+    FRONTEND_URL: http://localhost:${FRONTEND_PORT:-8080}
+    CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-8080}
+    GOOGLE_CALLBACK_URL: http://localhost:${FRONTEND_PORT:-8080}/api/v1/auth/google/callback
     SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
     DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
     REDIS_URL: redis://redis:6379/0
@@ -100,6 +103,7 @@ services:
     environment:
       <<: *backend-env
       API_PORT: '3000'
+      TRUST_PROXY_HOPS: '1'
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/health']
       interval: 10s
@@ -122,6 +126,24 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
+
+  # React SPA on nginx; proxies /api and /socket.io to the api service
+  frontend:
+    build:
+      context: ./frontend
+    image: multi-vendor-marketplace-frontend:local
+    ports:
+      - '${FRONTEND_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
 
   prometheus:
     image: prom/prometheus:latest
