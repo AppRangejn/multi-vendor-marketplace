@@ -67,6 +67,64 @@ export class SellerOrdersRepository {
     });
   }
 
+  async transitionAllOfOrder(
+    orderId: string,
+    from: SellerOrderStatus,
+    data: Prisma.SellerOrderUncheckedUpdateManyInput,
+    tx: PrismaTransactionClient,
+  ): Promise<void> {
+    await tx.sellerOrder.updateMany({
+      where: { orderId, status: from },
+      data: { ...data, version: { increment: 1 } },
+    });
+  }
+
+  findAllOfOrder(
+    orderId: string,
+    tx: PrismaTransactionClient,
+  ): Promise<SellerOrderWithDetails[]> {
+    return tx.sellerOrder.findMany({
+      where: { orderId },
+      include: SELLER_ORDER_DETAILS,
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  reload(
+    id: string,
+    tx: PrismaTransactionClient,
+  ): Promise<SellerOrderWithDetails> {
+    return tx.sellerOrder.findUniqueOrThrow({
+      where: { id },
+      include: SELLER_ORDER_DETAILS,
+    });
+  }
+
+  async applyRefundTotals(
+    id: string,
+    refundedAmount: number,
+    commissionAmount: number,
+    tx: PrismaTransactionClient,
+  ): Promise<void> {
+    await tx.sellerOrder.update({
+      where: { id },
+      data: { refundedAmount, commissionAmount },
+    });
+  }
+
+  async refundItem(
+    itemId: string,
+    quantity: number,
+    tx: PrismaTransactionClient,
+  ): Promise<boolean> {
+    const [item] = await tx.$queryRaw<{ id: string }[]>`
+      UPDATE seller_order_items
+      SET refunded_quantity = refunded_quantity + ${quantity}
+      WHERE id = ${itemId}::uuid AND refunded_quantity + ${quantity} <= quantity
+      RETURNING id`;
+    return !!item;
+  }
+
   async statusesOf(
     orderId: string,
     tx: PrismaTransactionClient,

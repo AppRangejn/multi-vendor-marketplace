@@ -22,7 +22,7 @@ export class QueueWorkersService
   implements OnApplicationBootstrap, OnModuleDestroy
 {
   private readonly logger = new Logger(QueueWorkersService.name);
-  private readonly workers: Worker<DomainEvent>[] = [];
+  private readonly workers: Worker[] = [];
 
   constructor(
     private readonly registry: EventHandlerRegistry,
@@ -31,16 +31,21 @@ export class QueueWorkersService
     private readonly metrics: MetricsService,
   ) {}
 
-  onApplicationBootstrap(): void {
+  async onApplicationBootstrap(): Promise<void> {
+    for (const job of this.registry.scheduledJobs()) {
+      await this.queues
+        .get(job.queue)
+        .upsertJobScheduler(
+          job.name,
+          { every: job.everyMs },
+          { name: job.name, data: {} },
+        );
+    }
     for (const queue of this.registry.queues()) {
-      const worker = new Worker<DomainEvent>(
-        queue,
-        (job) => this.process(queue, job),
-        {
-          connection: this.queues.connection,
-          concurrency: WORKER_CONCURRENCY[queue],
-        },
-      );
+      const worker = new Worker(queue, (job) => this.process(queue, job), {
+        connection: this.queues.connection,
+        concurrency: WORKER_CONCURRENCY[queue],
+      });
       worker.on('failed', (job, error) => this.onFailed(queue, job, error));
       worker.on('error', (error) =>
         this.logger.error({ err: error, queue }, 'Queue worker error'),
@@ -52,37 +57,52 @@ export class QueueWorkersService
     }
   }
 
-  async process(queue: QueueName, job: Job<DomainEvent>): Promise<void> {
-    const event = job.data;
+  async process(queue: QueueName, job: Job): Promise<void> {
+    const scheduled = this.registry.jobFor(queue, job.name);
+    if (scheduled) {
+      await this.cls.run(async () => {
+        this.cls.set(CLS_ID, job.id ?? job.name);
+        await this.measure(queue, () => scheduled.run());
+      });
+      return;
+    }
+
+    const event = job.data as DomainEvent;
     await this.cls.run(async () => {
       this.cls.set(CLS_ID, event.correlationId ?? event.id);
-      const stopTimer = this.metrics.queueJobDuration.startTimer({
-        [METRIC_LABEL.QUEUE]: queue,
-      });
-      try {
+      await this.measure(queue, async () => {
         for (const handler of this.registry.handlersFor(queue, event.type)) {
           await handler.handle(event);
         }
-        stopTimer({ [METRIC_LABEL.RESULT]: JOB_RESULT.COMPLETED });
-      } catch (error) {
-        stopTimer({ [METRIC_LABEL.RESULT]: JOB_RESULT.FAILED });
-        throw error;
-      }
+      });
     });
   }
 
-  private onFailed(
+  private async measure(
     queue: QueueName,
-    job: Job<DomainEvent> | undefined,
-    error: Error,
-  ): void {
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const stopTimer = this.metrics.queueJobDuration.startTimer({
+      [METRIC_LABEL.QUEUE]: queue,
+    });
+    try {
+      await work();
+      stopTimer({ [METRIC_LABEL.RESULT]: JOB_RESULT.COMPLETED });
+    } catch (error) {
+      stopTimer({ [METRIC_LABEL.RESULT]: JOB_RESULT.FAILED });
+      throw error;
+    }
+  }
+
+  private onFailed(queue: QueueName, job: Job | undefined, error: Error): void {
     const exhausted = !!job && job.attemptsMade >= (job.opts.attempts ?? 1);
     const context = {
       err: error,
       queue,
       jobId: job?.id,
-      eventType: job?.data.type,
-      correlationId: job?.data.correlationId,
+      jobName: job?.name,
+      correlationId: (job?.data as Partial<DomainEvent> | undefined)
+        ?.correlationId,
       attemptsMade: job?.attemptsMade,
     };
     if (exhausted) {

@@ -30,4 +30,32 @@ export const PAYMENT_RULES = {
   PENDING_TIMEOUT_MS: 15 * MINUTE,
   PENDING_SWEEP_INTERVAL_MS: MINUTE,
   PAYOUT_HOLD_MS: 14 * DAY,
+  PAYOUT_SETTLE_INTERVAL_MS: 60 * MINUTE,
+  GATEWAY_TIMEOUT_MS: 10_000,
+  SWEEP_BATCH_SIZE: 100,
 } as const;
+
+export const PAYMENT_FAILURE_REASON = {
+  DECLINED: 'declined',
+  TIMEOUT: 'payment_timeout',
+} as const;
+
+export const PAYMENT_CANCEL_REASON = 'Payment failed';
+
+export const GATEWAY_RESULT = {
+  CAPTURED: 'captured',
+  DECLINED: 'declined',
+} as const;
+export type GatewayResult =
+  (typeof GATEWAY_RESULT)[keyof typeof GATEWAY_RESULT];
+
+export const REFUND_LIMITS = {
+  MAX_LINES: 50,
+  REASON_MAX_LENGTH: 1_000,
+} as const;
+
+export const REFUND_KIND = {
+  ITEMS: 'items',
+  CANCELLATION: 'cancellation',
+} as const;
+export type RefundKind = (typeof REFUND_KIND)[keyof typeof REFUND_KIND];

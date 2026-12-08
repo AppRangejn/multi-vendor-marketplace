@@ -22,6 +22,11 @@ export const JOB = {
 } as const;
 export type JobName = (typeof JOB)[keyof typeof JOB];
 
+export const JOB_QUEUE: Readonly<Partial<Record<JobName, QueueName>>> = {
+  [JOB.PAYMENT_TIMEOUT_SWEEP]: QUEUE.PAYMENTS,
+  [JOB.PAYOUT_SETTLE]: QUEUE.PAYMENTS,
+};
+
 export const JOB_DEFAULTS = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 1_000 },

@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import {
   EVENT_ROUTING,
+  JOB_QUEUE,
   type DomainEventType,
   type QueueName,
 } from '#common/constants/index.js';
 import type { DomainEventHandler } from '#common/types/domain-event.interface.js';
+import type { ScheduledJob } from '#common/types/scheduled-job.interface.js';
 
 @Injectable()
 export class EventHandlerRegistry {
   private readonly handlers = new Map<QueueName, DomainEventHandler[]>();
+  private readonly jobs: ScheduledJob[] = [];
 
   register(handler: DomainEventHandler): void {
     for (const type of handler.events) {
@@ -25,8 +28,30 @@ export class EventHandlerRegistry {
     this.handlers.set(handler.queue, [...existing, handler]);
   }
 
+  registerJob(job: ScheduledJob): void {
+    if (JOB_QUEUE[job.name] !== job.queue) {
+      throw new Error(
+        `Job "${job.name}" must run on queue "${JOB_QUEUE[job.name]}", not "${job.queue}"`,
+      );
+    }
+    if (this.jobs.some((existing) => existing.name === job.name)) {
+      throw new Error(`Duplicate scheduled job "${job.name}"`);
+    }
+    this.jobs.push(job);
+  }
+
   queues(): QueueName[] {
-    return [...this.handlers.keys()];
+    return [
+      ...new Set([...this.handlers.keys(), ...this.jobs.map((j) => j.queue)]),
+    ];
+  }
+
+  scheduledJobs(): readonly ScheduledJob[] {
+    return this.jobs;
+  }
+
+  jobFor(queue: QueueName, name: string): ScheduledJob | undefined {
+    return this.jobs.find((job) => job.queue === queue && job.name === name);
   }
 
   handlersFor(queue: QueueName, type: DomainEventType): DomainEventHandler[] {

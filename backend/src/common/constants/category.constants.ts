@@ -16,4 +16,5 @@ export type CategoryAction =
 
 export const ADVISORY_LOCK = {
   CATEGORY_TREE: 7_001,
+  SELLER_PAYOUT: 7_002,
 } as const;

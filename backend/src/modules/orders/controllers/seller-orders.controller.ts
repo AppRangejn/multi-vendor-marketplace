@@ -18,17 +18,23 @@ import {
 } from '@nestjs/swagger';
 import { ROLE, SELLER_ORDER_ACTION } from '#common/constants/index.js';
 import { CurrentUser } from '#common/decorators/current-user.decorator.js';
+import {
+  IdempotencyKey,
+  Idempotent,
+} from '#common/decorators/idempotent.decorator.js';
 import { Roles } from '#common/decorators/roles.decorator.js';
 import { ApiErrorResponseDto } from '#common/dto/api-error-response.dto.js';
 import type { AuthUser } from '#common/types/auth-user.interface.js';
 import {
   CancelSellerOrderDto,
+  RefundItemsDto,
   SellerOrderListQueryDto,
 } from '../dto/order-input.dto.js';
 import {
   SellerOrderDto,
   SellerOrderListDto,
 } from '../dto/order-response.dto.js';
+import { RefundsService } from '../services/refunds.service.js';
 import { SellerOrdersService } from '../services/seller-orders.service.js';
 
 @ApiTags('seller / orders')
@@ -37,7 +43,10 @@ import { SellerOrdersService } from '../services/seller-orders.service.js';
 @Roles(ROLE.SELLER)
 @Controller('seller/orders')
 export class SellerOrdersController {
-  constructor(private readonly sellerOrders: SellerOrdersService) {}
+  constructor(
+    private readonly sellerOrders: SellerOrdersService,
+    private readonly refunds: RefundsService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: SellerOrderListDto })
@@ -113,5 +122,19 @@ export class SellerOrdersController {
       SELLER_ORDER_ACTION.CANCEL,
       dto.reason,
     );
+  }
+
+  @Post(':id/refunds')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @ApiOkResponse({ type: SellerOrderDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  refund(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @IdempotencyKey() idempotencyKey: string,
+    @Body() dto: RefundItemsDto,
+  ): Promise<SellerOrderDto> {
+    return this.refunds.refundItems(user.id, id, dto, idempotencyKey);
   }
 }

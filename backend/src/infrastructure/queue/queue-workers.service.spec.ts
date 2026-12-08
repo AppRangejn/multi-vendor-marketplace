@@ -1,7 +1,7 @@
 import type { Job } from 'bullmq';
 import { CLS_ID, ClsModule, ClsService } from 'nestjs-cls';
 import { Test } from '@nestjs/testing';
-import { DOMAIN_EVENT, QUEUE } from '#common/constants/index.js';
+import { DOMAIN_EVENT, JOB, QUEUE } from '#common/constants/index.js';
 import type { DomainEvent } from '#common/types/domain-event.interface.js';
 import type { MetricsService } from '#infrastructure/observability/metrics.service.js';
 import { EventHandlerRegistry } from './event-handler.registry.js';
@@ -91,5 +91,28 @@ describe('QueueWorkersService', () => {
       service.process(QUEUE.NOTIFICATIONS, job(event)),
     ).rejects.toThrow('boom');
     expect(stopTimer).toHaveBeenCalledWith({ result: 'failed' });
+  });
+
+  it('runs scheduled jobs by name with the job id as correlation id', async () => {
+    const { service, registry, cls, stopTimer } = await setup();
+    let seen: unknown;
+    registry.registerJob({
+      name: JOB.PAYOUT_SETTLE,
+      queue: QUEUE.PAYMENTS,
+      everyMs: 1_000,
+      run: () => {
+        seen = cls.getId();
+        return Promise.resolve();
+      },
+    });
+
+    await service.process(QUEUE.PAYMENTS, {
+      id: 'repeat:payout',
+      name: JOB.PAYOUT_SETTLE,
+      data: {},
+    } as Job);
+
+    expect(seen).toBe('repeat:payout');
+    expect(stopTimer).toHaveBeenCalledWith({ result: 'completed' });
   });
 });

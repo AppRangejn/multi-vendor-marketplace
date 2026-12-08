@@ -3,6 +3,7 @@ import {
   AGGREGATE,
   DOMAIN_EVENT,
   ERROR_CODE,
+  REFUND_KIND,
   SELLER_CANCELLABLE_STATUSES,
   SELLER_ORDER_ACTION,
   SELLER_ORDER_STATUS,
@@ -36,6 +37,7 @@ import {
   aggregateOrderStatus,
   assertSellerOrderTransition,
 } from './order-status.js';
+import { RefundsService, remainingLines } from './refunds.service.js';
 
 export type SellerOrderAction =
   (typeof SELLER_ORDER_ACTION)[keyof typeof SELLER_ORDER_ACTION];
@@ -54,6 +56,7 @@ export class SellerOrdersService {
     private readonly sellerOrders: SellerOrdersRepository,
     private readonly orders: OrdersRepository,
     private readonly stock: StockService,
+    private readonly refunds: RefundsService,
     private readonly outbox: OutboxWriter,
     private readonly cache: CacheService,
   ) {}
@@ -109,10 +112,17 @@ export class SellerOrdersService {
         );
       }
 
-      const restockedProductIds =
-        to === SELLER_ORDER_STATUS.CANCELLED
-          ? await this.restock(updated, tx)
-          : [];
+      let restockedProductIds: string[] = [];
+      if (to === SELLER_ORDER_STATUS.CANCELLED) {
+        restockedProductIds = await this.restock(updated, tx);
+        await this.refunds.apply(
+          tx,
+          updated,
+          remainingLines(updated),
+          REFUND_KIND.CANCELLATION,
+          reason ?? '',
+        );
+      }
       const orderStatus = aggregateOrderStatus(
         await this.sellerOrders.statusesOf(updated.orderId, tx),
       );
@@ -139,7 +149,9 @@ export class SellerOrdersService {
         },
       });
       return {
-        sellerOrder: SellerOrderDto.fromDetails(updated),
+        sellerOrder: SellerOrderDto.fromDetails(
+          await this.sellerOrders.reload(updated.id, tx),
+        ),
         restockedProductIds,
       } satisfies TransitionResult;
     });
@@ -167,7 +179,6 @@ export class SellerOrdersService {
           status: to,
           cancelledAt: now,
           cancelReason: reason ?? null,
-          commissionAmount: 0,
         };
       default:
         return { status: to };

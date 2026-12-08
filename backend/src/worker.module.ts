@@ -5,6 +5,8 @@ import { OutboxModule } from '#infrastructure/outbox/outbox.module.js';
 import { QueueWorkersModule } from '#infrastructure/queue/queue-workers.module.js';
 import { QueueModule } from '#infrastructure/queue/queue.module.js';
 import { CartWorkerModule } from '#modules/cart/cart.worker.module.js';
+import { OrdersWorkerModule } from '#modules/orders/orders.worker.module.js';
+import { PaymentsLedgerWorkerModule } from '#modules/payments-ledger/payments-ledger.worker.module.js';
 import { ProductsWorkerModule } from '#modules/products/products.worker.module.js';
 import { SearchSyncWorkerModule } from '#modules/search-sync/search-sync.worker.module.js';
 
@@ -18,6 +20,8 @@ import { SearchSyncWorkerModule } from '#modules/search-sync/search-sync.worker.
     ProductsWorkerModule,
     SearchSyncWorkerModule,
     CartWorkerModule,
+    OrdersWorkerModule,
+    PaymentsLedgerWorkerModule,
   ],
 })
 export class WorkerModule {}

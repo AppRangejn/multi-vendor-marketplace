@@ -72,6 +72,30 @@ export class OrdersRepository {
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
   }
 
+  async transitionIfStatus(
+    id: string,
+    from: OrderStatus,
+    to: OrderStatus,
+    tx: PrismaTransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.order.updateMany({
+      where: { id, status: from },
+      data: { status: to, version: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
+  async addRefunded(
+    id: string,
+    amount: number,
+    tx: PrismaTransactionClient,
+  ): Promise<void> {
+    await tx.order.update({
+      where: { id },
+      data: { refundedAmount: { increment: amount } },
+    });
+  }
+
   async updateStatus(
     id: string,
     status: OrderStatus,

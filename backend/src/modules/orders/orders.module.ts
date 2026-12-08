@@ -10,6 +10,7 @@ import { OrdersRepository } from './repositories/orders.repository.js';
 import { SellerOrdersRepository } from './repositories/seller-orders.repository.js';
 import { CheckoutService } from './services/checkout.service.js';
 import { OrdersService } from './services/orders.service.js';
+import { RefundsService } from './services/refunds.service.js';
 import { SellerOrdersService } from './services/seller-orders.service.js';
 
 @Module({
@@ -25,6 +26,7 @@ import { SellerOrdersService } from './services/seller-orders.service.js';
     SellerOrdersRepository,
     CheckoutService,
     OrdersService,
+    RefundsService,
     SellerOrdersService,
   ],
 })

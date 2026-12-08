@@ -17,6 +17,8 @@ import { createTestApp } from '../utils/create-test-app.js';
 import { createTestWorker } from '../utils/create-test-worker.js';
 import { createUser, type TestUser } from '../utils/test-users.js';
 
+const byText = (a: unknown, b: unknown) => String(a).localeCompare(String(b));
+
 const DOMAIN = 'orders.e2e.test';
 const MARK = 'e2e-or';
 
@@ -33,6 +35,7 @@ interface OrderBody {
   id: string;
   status: string;
   totalAmount: number;
+  refundedAmount: number;
   hasCancellations: boolean;
   sellerOrders: (SellerOrderBody & { seller: { id: string } })[];
 }
@@ -84,6 +87,8 @@ describe('Cart, multi-vendor checkout & seller orders (e2e)', () => {
         aggregateId: { in: [...orders, ...products].map((row) => row.id) },
       },
     });
+    await prisma.ledgerEntry.deleteMany({ where: { seller: { user: users } } });
+    await prisma.payout.deleteMany({ where: { seller: { user: users } } });
     await prisma.order.deleteMany({ where: { customer: users } });
     await prisma.product.deleteMany({ where: { seller: { user: users } } });
     await prisma.category.deleteMany({ where: { slug: { startsWith: MARK } } });
@@ -491,7 +496,8 @@ describe('Cart, multi-vendor checkout & seller orders (e2e)', () => {
       expect(cancelled.body).toMatchObject({
         status: 'CANCELLED',
         commissionAmount: 0,
-        netAmount: 40_001,
+        refundedAmount: 40_001,
+        netAmount: 0,
         cancelReason: 'Chair turned out to be damaged',
       });
       expect(await stockOf(ids.chair)).toBe(chairStock + 1);
@@ -500,7 +506,20 @@ describe('Cart, multi-vendor checkout & seller orders (e2e)', () => {
       expect(afterCancel).toMatchObject({
         status: 'SHIPPED',
         hasCancellations: true,
+        refundedAmount: 40_001,
       });
+      const ledger = await prisma.ledgerEntry.findMany({
+        where: { sellerOrderId: betaOrder },
+      });
+      expect(ledger.map((e) => [e.type, e.amount]).sort(byText)).toEqual(
+        [
+          [
+            'COMMISSION_REVERSAL',
+            Math.floor((40_001 * commissionBps + 5_000) / 10_000),
+          ],
+          ['REFUND', -40_001],
+        ].sort(byText),
+      );
       expect(
         afterCancel.sellerOrders.find((so) => so.id === alphaOrder)?.status,
       ).toBe('SHIPPED');

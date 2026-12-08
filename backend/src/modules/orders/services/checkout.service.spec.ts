@@ -9,6 +9,7 @@ import {
   calculateCommission,
   type CommissionService,
 } from '#modules/payments-ledger/services/commission.service.js';
+import type { PaymentsService } from '#modules/payments-ledger/services/payments.service.js';
 import type { StockService } from '#modules/products/services/stock.service.js';
 import type { OrdersRepository } from '../repositories/orders.repository.js';
 import { CheckoutService, splitBySeller } from './checkout.service.js';
@@ -102,6 +103,7 @@ function setup(
     rateBps: 1_000,
     calculate: (amount: number) => calculateCommission(amount, 1_000),
   };
+  const payments = { createPending: vi.fn() };
   const outbox = { append: vi.fn() };
   const cache = { invalidateProducts: vi.fn() };
   const metrics = { ordersPlaced: { inc: vi.fn() } };
@@ -111,16 +113,28 @@ function setup(
     stock as unknown as StockService,
     orders as unknown as OrdersRepository,
     commission as unknown as CommissionService,
+    payments as unknown as PaymentsService,
     outbox as unknown as OutboxWriter,
     cache as unknown as CacheService,
     metrics as unknown as MetricsService,
   );
-  return { service, idempotency, carts, stock, orders, outbox, cache, metrics };
+  return {
+    service,
+    idempotency,
+    carts,
+    stock,
+    orders,
+    payments,
+    outbox,
+    cache,
+    metrics,
+  };
 }
 
 describe('CheckoutService', () => {
   it('reserves stock, splits per seller, clears the cart and emits order.placed', async () => {
-    const { service, stock, orders, carts, outbox, cache, metrics } = setup();
+    const { service, stock, orders, carts, payments, outbox, cache, metrics } =
+      setup();
 
     const order = await service.checkout('buyer', 'key-12345', {});
 
@@ -139,6 +153,10 @@ describe('CheckoutService', () => {
       },
     });
     expect(order.sellerOrders).toHaveLength(2);
+    expect(payments.createPending).toHaveBeenCalledWith(
+      {},
+      { orderId: 'order-1', amount: 2_500, currency: 'UAH' },
+    );
     expect(carts.removeItems).toHaveBeenCalledWith('buyer', undefined, {});
     expect(outbox.append).toHaveBeenCalledWith(
       {},

@@ -23,6 +23,7 @@ import {
   CartRepository,
 } from '#modules/cart/repositories/cart.repository.js';
 import { CommissionService } from '#modules/payments-ledger/services/commission.service.js';
+import { PaymentsService } from '#modules/payments-ledger/services/payments.service.js';
 import { StockService } from '#modules/products/services/stock.service.js';
 import type { CheckoutDto } from '../dto/order-input.dto.js';
 import { OrderDto } from '../dto/order-response.dto.js';
@@ -75,6 +76,7 @@ export class CheckoutService {
     private readonly stock: StockService,
     private readonly orders: OrdersRepository,
     private readonly commission: CommissionService,
+    private readonly payments: PaymentsService,
     private readonly outbox: OutboxWriter,
     private readonly cache: CacheService,
     private readonly metrics: MetricsService,
@@ -171,6 +173,11 @@ export class CheckoutService {
       tx,
     );
 
+    await this.payments.createPending(tx, {
+      orderId: order.id,
+      amount: totalAmount,
+      currency: order.currency,
+    });
     await this.carts.removeItems(customerId, undefined, tx);
     await this.outbox.append(tx, {
       type: DOMAIN_EVENT.ORDER_PLACED,

@@ -1,15 +1,24 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
+  Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import {
   CHECKOUT_LIMITS,
+  REFUND_LIMITS,
   ORDER_STATUS,
   type OrderStatus,
   SELLER_ORDER_STATUS,
@@ -57,4 +66,41 @@ export class CancelSellerOrderDto {
   @IsString()
   @Length(1, CHECKOUT_LIMITS.CANCEL_REASON_MAX_LENGTH)
   reason: string;
+}
+
+export class RefundLineDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  itemId: string;
+
+  @ApiProperty({ minimum: 1, maximum: CHECKOUT_LIMITS.MAX_QUANTITY_PER_ITEM })
+  @IsInt()
+  @Min(1)
+  @Max(CHECKOUT_LIMITS.MAX_QUANTITY_PER_ITEM)
+  quantity: number;
+}
+
+export class RefundItemsDto {
+  @ApiProperty({ type: [RefundLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(REFUND_LIMITS.MAX_LINES)
+  @ArrayUnique((line: RefundLineDto) => line.itemId)
+  @ValidateNested({ each: true })
+  @Type(() => RefundLineDto)
+  items: RefundLineDto[];
+
+  @ApiProperty({ maxLength: REFUND_LIMITS.REASON_MAX_LENGTH })
+  @Transform(trim)
+  @IsString()
+  @Length(1, REFUND_LIMITS.REASON_MAX_LENGTH)
+  reason: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Return refunded units to stock; always done for orders that have not shipped yet',
+  })
+  @IsOptional()
+  @IsBoolean()
+  restock?: boolean;
 }
