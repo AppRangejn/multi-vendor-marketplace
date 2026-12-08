@@ -99,6 +99,13 @@ export class MetricsService {
     registers: [this.registry],
   });
 
+  readonly realtimeMessages = new Counter({
+    name: METRIC.REALTIME_MESSAGES,
+    help: 'Realtime messages pushed to Socket.IO rooms by event',
+    labelNames: [L.EVENT],
+    registers: [this.registry],
+  });
+
   constructor() {
     this.registry.setDefaultLabels({ app: APP_NAME });
     collectDefaultMetrics({ register: this.registry });

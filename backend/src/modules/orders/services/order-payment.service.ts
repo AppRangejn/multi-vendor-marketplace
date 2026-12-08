@@ -55,6 +55,8 @@ export class OrderPaymentService {
           orderId,
           sellerId: row.sellerId,
           customerId: row.order.customerId,
+          status: row.status,
+          orderStatus: ORDER_STATUS.NEW,
           subtotal: row.subtotal,
           commissionAmount: row.commissionAmount,
           items: row.items.map((item) => ({

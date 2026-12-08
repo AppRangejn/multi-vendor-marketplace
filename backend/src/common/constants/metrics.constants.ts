@@ -11,6 +11,7 @@ export const METRIC = {
   SEARCH_DEGRADED: 'search_degraded_total',
   CACHE_REQUESTS: 'cache_requests_total',
   WS_CONNECTIONS: 'ws_connections',
+  REALTIME_MESSAGES: 'realtime_messages_total',
 } as const;
 
 export const METRIC_LABEL = {
@@ -21,6 +22,7 @@ export const METRIC_LABEL = {
   QUEUE: 'queue',
   RESULT: 'result',
   CACHE: 'cache',
+  EVENT: 'event',
 } as const;
 
 export const HTTP_DURATION_BUCKETS = [

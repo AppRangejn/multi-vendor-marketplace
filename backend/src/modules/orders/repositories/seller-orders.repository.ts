@@ -90,6 +90,16 @@ export class SellerOrdersRepository {
     });
   }
 
+  findById(
+    id: string,
+    tx: PrismaTransactionClient = this.prisma,
+  ): Promise<SellerOrderWithDetails | null> {
+    return tx.sellerOrder.findUnique({
+      where: { id },
+      include: SELLER_ORDER_DETAILS,
+    });
+  }
+
   reload(
     id: string,
     tx: PrismaTransactionClient,

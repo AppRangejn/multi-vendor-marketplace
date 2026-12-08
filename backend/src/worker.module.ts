@@ -6,6 +6,7 @@ import { QueueWorkersModule } from '#infrastructure/queue/queue-workers.module.j
 import { QueueModule } from '#infrastructure/queue/queue.module.js';
 import { BiddingWorkerModule } from '#modules/bidding/bidding.worker.module.js';
 import { CartWorkerModule } from '#modules/cart/cart.worker.module.js';
+import { NotificationsWorkerModule } from '#modules/notifications/notifications.worker.module.js';
 import { OrdersWorkerModule } from '#modules/orders/orders.worker.module.js';
 import { PaymentsLedgerWorkerModule } from '#modules/payments-ledger/payments-ledger.worker.module.js';
 import { ProductsWorkerModule } from '#modules/products/products.worker.module.js';
@@ -24,6 +25,7 @@ import { SearchSyncWorkerModule } from '#modules/search-sync/search-sync.worker.
     OrdersWorkerModule,
     PaymentsLedgerWorkerModule,
     BiddingWorkerModule,
+    NotificationsWorkerModule,
   ],
 })
 export class WorkerModule {}

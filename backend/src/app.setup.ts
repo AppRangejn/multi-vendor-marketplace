@@ -12,6 +12,7 @@ import {
 } from '#common/constants/index.js';
 import { ApiErrorResponseDto } from '#common/dto/api-error-response.dto.js';
 import type { Env } from '#config/env.schema.js';
+import { RedisIoAdapter } from '#infrastructure/realtime/redis-io.adapter.js';
 
 export function configureApp(app: INestApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
@@ -28,6 +29,7 @@ export function configureApp(app: INestApplication): void {
     type: VersioningType.URI,
     defaultVersion: API_DEFAULT_VERSION,
   });
+  app.useWebSocketAdapter(new RedisIoAdapter(app));
   app.enableShutdownHooks();
 }
 

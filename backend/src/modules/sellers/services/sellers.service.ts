@@ -12,7 +12,7 @@ import {
   EntityNotFoundException,
   ForbiddenActionException,
 } from '#common/exceptions/app.exception.js';
-import { Prisma, type SellerProfile } from '#generated/prisma/client.js';
+import type { SellerProfile } from '#generated/prisma/client.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
 import { OutboxWriter } from '#infrastructure/outbox/outbox.writer.js';
@@ -27,10 +27,7 @@ import {
   SellerApplicationDto,
 } from '../dto/seller-response.dto.js';
 import { SellerProfilesRepository } from '../repositories/seller-profiles.repository.js';
-
-const isUniqueViolation = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2002';
+import { isUniqueViolation } from '#common/utils/prisma-errors.js';
 
 @Injectable()
 export class SellersService {

@@ -4,4 +4,5 @@ export const DI_TOKEN = {
   SEARCH_ENGINE: Symbol('SEARCH_ENGINE'),
   PAYMENT_GATEWAY: Symbol('PAYMENT_GATEWAY'),
   EVENT_BUS: Symbol('EVENT_BUS'),
+  SOCKET_EMITTER: Symbol('SOCKET_EMITTER'),
 } as const;

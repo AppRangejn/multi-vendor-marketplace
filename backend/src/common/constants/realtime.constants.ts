@@ -15,6 +15,12 @@ export const WS_SERVER_EVENT = {
 export type WsServerEvent =
   (typeof WS_SERVER_EVENT)[keyof typeof WS_SERVER_EVENT];
 
+export const WS_CHANNEL = {
+  PRODUCT: 'product',
+  AUCTION: 'auction',
+} as const;
+export type WsChannel = (typeof WS_CHANNEL)[keyof typeof WS_CHANNEL];
+
 export const WS_ROOM = {
   product: (productId: string) => `product:${productId}`,
   auction: (auctionId: string) => `auction:${auctionId}`,
@@ -22,4 +28,23 @@ export const WS_ROOM = {
   seller: (sellerId: string) => `seller:${sellerId}`,
 } as const;
 
-export const WS_PUBLIC_ROOM_PREFIXES = ['product:', 'auction:'] as const;
+export const WS_LIMITS = {
+  MAX_SUBSCRIPTIONS: 50,
+  PING_INTERVAL_MS: 25_000,
+  PING_TIMEOUT_MS: 20_000,
+  MAX_PAYLOAD_BYTES: 16_384,
+} as const;
+
+export const NOTIFICATION_KIND = {
+  AUCTION_OUTBID: 'auction.outbid',
+  AUCTION_WON: 'auction.won',
+  AUCTION_CHECKOUT_EXPIRED: 'auction.checkout_expired',
+  PAYMENT_FAILED: 'payment.failed',
+  ORDER_REFUNDED: 'order.refunded',
+  SELLER_APPROVED: 'seller.approved',
+  SELLER_REJECTED: 'seller.rejected',
+  DISPUTE_OPENED: 'dispute.opened',
+  DISPUTE_RESOLVED: 'dispute.resolved',
+} as const;
+export type NotificationKind =
+  (typeof NOTIFICATION_KIND)[keyof typeof NOTIFICATION_KIND];

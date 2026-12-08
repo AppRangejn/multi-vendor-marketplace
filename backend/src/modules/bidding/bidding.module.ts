@@ -16,5 +16,6 @@ import { BiddingService } from './services/bidding.service.js';
     BiddingService,
     AuctionsService,
   ],
+  exports: [AuctionsService],
 })
 export class BiddingModule {}

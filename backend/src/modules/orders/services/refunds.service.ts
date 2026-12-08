@@ -48,9 +48,16 @@ export interface AppliedRefund {
   commissionAmount: number;
 }
 
-interface RefundOutcome {
+export interface RefundOutcome {
   sellerOrder: SellerOrderDto;
   restockedProductIds: string[];
+  amount: number;
+}
+
+export interface RefundRequest {
+  kind: RefundKind;
+  reason: string;
+  restock?: boolean;
 }
 
 export const remainingLines = (
@@ -176,33 +183,43 @@ export class RefundsService {
     const found = await this.requireOwned(sellerId, sellerOrderId, tx);
     await this.orders.lock(found.orderId, tx);
     const current = await this.requireOwned(sellerId, sellerOrderId, tx);
-    if (!REFUNDABLE_STATUSES.includes(current.status)) {
-      throw new ConflictStateException(
-        ERROR_CODE.INVALID_STATUS_TRANSITION,
-        `A ${current.status} seller order cannot be refunded`,
-      );
-    }
+    this.assertRefundable(current);
 
-    const lines = dto.items.map((requested) => {
-      const item = current.items.find((i) => i.id === requested.itemId);
-      if (!item) {
-        throw new EntityNotFoundException('Order item', {
-          itemId: requested.itemId,
-        });
-      }
-      const line = { item, quantity: requested.quantity };
-      if (line.quantity > item.quantity - item.refundedQuantity) {
+    return this.refundLocked(tx, current, this.linesFor(current, dto.items), {
+      kind: REFUND_KIND.ITEMS,
+      reason: dto.reason,
+      restock: dto.restock,
+    });
+  }
+
+  linesFor(
+    sellerOrder: SellerOrderWithDetails,
+    requested: readonly { itemId: string; quantity: number }[],
+  ): RefundLine[] {
+    return requested.map(({ itemId, quantity }) => {
+      const item = sellerOrder.items.find((i) => i.id === itemId);
+      if (!item) throw new EntityNotFoundException('Order item', { itemId });
+      const line = { item, quantity };
+      if (quantity > item.quantity - item.refundedQuantity) {
         throw this.exceedsQuantity(line);
       }
       return line;
     });
+  }
 
+  async refundLocked(
+    tx: PrismaTransactionClient,
+    current: SellerOrderWithDetails,
+    lines: readonly RefundLine[],
+    request: RefundRequest,
+  ): Promise<RefundOutcome> {
+    this.assertRefundable(current);
     const { amount } = await this.apply(
       tx,
       current,
       lines,
-      REFUND_KIND.ITEMS,
-      dto.reason,
+      request.kind,
+      request.reason,
     );
     const fullyRefunded = current.refundedAmount + amount === current.subtotal;
     if (fullyRefunded) {
@@ -221,7 +238,7 @@ export class RefundsService {
     }
 
     const shouldRestock =
-      SELLER_CANCELLABLE_STATUSES.includes(current.status) || !!dto.restock;
+      SELLER_CANCELLABLE_STATUSES.includes(current.status) || !!request.restock;
     const restockedProductIds = shouldRestock
       ? await this.stock.release(
           tx,
@@ -247,12 +264,12 @@ export class RefundsService {
         payload: {
           sellerOrderId: updated.id,
           orderId: updated.orderId,
-          sellerId,
+          sellerId: updated.sellerId,
           customerId: updated.order.customerId,
           from: current.status,
           to: SELLER_ORDER_STATUS.REFUNDED,
           orderStatus,
-          reason: dto.reason,
+          reason: request.reason,
         },
       });
     }
@@ -262,7 +279,17 @@ export class RefundsService {
         await this.sellerOrders.reload(updated.id, tx),
       ),
       restockedProductIds,
+      amount,
     };
+  }
+
+  private assertRefundable(sellerOrder: SellerOrderWithDetails): void {
+    if (!REFUNDABLE_STATUSES.includes(sellerOrder.status)) {
+      throw new ConflictStateException(
+        ERROR_CODE.INVALID_STATUS_TRANSITION,
+        `A ${sellerOrder.status} seller order cannot be refunded`,
+      );
+    }
   }
 
   private exceedsQuantity(line: RefundLine): BusinessRuleException {

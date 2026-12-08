@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  DISPUTE_ACTIVE_STATUSES,
   LEDGER_ENTRY_TYPE,
   type LedgerEntryType,
   SELLER_ORDER_STATUS,
@@ -19,6 +20,7 @@ export const payoutEligible = (cutoff: Date): Prisma.LedgerEntryWhereInput => ({
   sellerOrder: {
     status: { in: PAYOUT_ELIGIBLE_STATUSES },
     completedAt: { lte: cutoff },
+    disputes: { none: { status: { in: [...DISPUTE_ACTIVE_STATUSES] } } },
   },
 });
 

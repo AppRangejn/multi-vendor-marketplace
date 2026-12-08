@@ -31,6 +31,11 @@ import { SellerOrdersService } from './services/seller-orders.service.js';
     RefundsService,
     SellerOrdersService,
   ],
-  exports: [OrderPlacementService],
+  exports: [
+    OrderPlacementService,
+    RefundsService,
+    OrdersRepository,
+    SellerOrdersRepository,
+  ],
 })
 export class OrdersModule {}

@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '#common/exceptions/app.exception.js';
 import type { ClientMeta } from '#common/types/auth-user.interface.js';
-import { Prisma, type User } from '#generated/prisma/client.js';
+import type { User } from '#generated/prisma/client.js';
 import { UserResponseDto } from '#modules/users/dto/user-response.dto.js';
 import { UsersRepository } from '#modules/users/repositories/users.repository.js';
 import { UsersService } from '#modules/users/services/users.service.js';
@@ -14,15 +14,12 @@ import type { AuthResponseDto } from '../dto/auth-response.dto.js';
 import type { LoginDto } from '../dto/login.dto.js';
 import type { RegisterDto } from '../dto/register.dto.js';
 import { TokenService } from './token.service.js';
+import { isUniqueViolation } from '#common/utils/prisma-errors.js';
 
 export interface AuthSession {
   response: AuthResponseDto;
   refreshToken: string;
 }
-
-const isUniqueViolation = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2002';
 
 @Injectable()
 export class AuthService {

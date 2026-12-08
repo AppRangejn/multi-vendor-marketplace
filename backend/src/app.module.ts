@@ -13,8 +13,11 @@ import { JwtAuthGuard } from '#modules/auth/guards/jwt-auth.guard.js';
 import { BiddingModule } from '#modules/bidding/bidding.module.js';
 import { CartModule } from '#modules/cart/cart.module.js';
 import { CategoriesModule } from '#modules/categories/categories.module.js';
+import { DisputesModule } from '#modules/disputes/disputes.module.js';
+import { NotificationsModule } from '#modules/notifications/notifications.module.js';
 import { OrdersModule } from '#modules/orders/orders.module.js';
 import { ProductsModule } from '#modules/products/products.module.js';
+import { ReviewsModule } from '#modules/reviews/reviews.module.js';
 import { SearchSyncModule } from '#modules/search-sync/search-sync.module.js';
 import { SellersModule } from '#modules/sellers/sellers.module.js';
 import { UsersModule } from '#modules/users/users.module.js';
@@ -34,6 +37,9 @@ import { UsersModule } from '#modules/users/users.module.js';
     CartModule,
     OrdersModule,
     BiddingModule,
+    ReviewsModule,
+    DisputesModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

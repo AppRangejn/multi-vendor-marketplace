@@ -57,5 +57,6 @@ export const REFUND_LIMITS = {
 export const REFUND_KIND = {
   ITEMS: 'items',
   CANCELLATION: 'cancellation',
+  DISPUTE: 'dispute',
 } as const;
 export type RefundKind = (typeof REFUND_KIND)[keyof typeof REFUND_KIND];

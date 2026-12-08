@@ -150,9 +150,7 @@ export class AuctionsService {
       await this.restoreLot(tx, productId);
       await this.outbox.append(
         tx,
-        auctionEvent(DOMAIN_EVENT.PRODUCT_UPDATED, updated, sellerId, {
-          relisted: true,
-        }),
+        auctionEvent(DOMAIN_EVENT.AUCTION_RELISTED, updated, sellerId),
       );
       return AuctionDto.from(updated, auction.product, now);
     });

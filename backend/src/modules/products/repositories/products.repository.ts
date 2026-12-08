@@ -10,7 +10,7 @@ import type {
   FacetDistribution,
   ProductSearchQuery,
 } from '#infrastructure/search/search-engine.port.js';
-import type { Prisma } from '#generated/prisma/client.js';
+import type { Prisma, Product } from '#generated/prisma/client.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
 
@@ -79,6 +79,26 @@ export function fallbackWhere(
 @Injectable()
 export class ProductsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  async recomputeRating(
+    productId: string,
+    tx: PrismaTransactionClient,
+  ): Promise<Product | null> {
+    const updated = await tx.$executeRaw`
+      UPDATE products
+      SET rating_avg = COALESCE(stats.average, 0),
+          rating_count = stats.total,
+          updated_at = now()
+      FROM (
+        SELECT ROUND(AVG(rating)::numeric, 2) AS average, COUNT(*)::int AS total
+        FROM reviews
+        WHERE product_id = ${productId}::uuid
+      ) AS stats
+      WHERE id = ${productId}::uuid`;
+    return updated > 0
+      ? tx.product.findUnique({ where: { id: productId } })
+      : null;
+  }
 
   async activateScheduledAuction(
     productId: string,
