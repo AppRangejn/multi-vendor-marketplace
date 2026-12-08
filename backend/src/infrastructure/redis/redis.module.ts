@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { DI_TOKEN } from '#common/constants/index.js';
 import type { Env } from '#config/env.schema.js';
+import { RedisLockService } from './redis-lock.service.js';
 
 @Global()
 @Module({
@@ -20,8 +21,9 @@ import type { Env } from '#config/env.schema.js';
           maxRetriesPerRequest: 3,
         }),
     },
+    RedisLockService,
   ],
-  exports: [DI_TOKEN.REDIS_CLIENT],
+  exports: [DI_TOKEN.REDIS_CLIENT, RedisLockService],
 })
 export class RedisModule implements OnApplicationShutdown {
   constructor(@Inject(DI_TOKEN.REDIS_CLIENT) private readonly redis: Redis) {}

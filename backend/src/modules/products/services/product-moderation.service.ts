@@ -10,6 +10,7 @@ import {
   ConflictStateException,
   EntityNotFoundException,
 } from '#common/exceptions/app.exception.js';
+import { CacheService } from '#infrastructure/cache/cache.service.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type {
   ProductStatusQueryDto,
@@ -29,6 +30,7 @@ export class ProductModerationService {
     private readonly prisma: PrismaService,
     private readonly products: ProductsRepository,
     private readonly events: ProductEvents,
+    private readonly cache: CacheService,
   ) {}
 
   async list(query: ProductStatusQueryDto): Promise<SellerProductListDto> {
@@ -52,12 +54,12 @@ export class ProductModerationService {
     return this.decide(id, PRODUCT_STATUS.REJECTED, dto.note);
   }
 
-  private decide(
+  private async decide(
     id: string,
     to: ProductStatus,
     moderationNote: string | null,
   ): Promise<SellerProductDto> {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const current = await this.products.findById(id, tx);
       if (!current) throw new EntityNotFoundException('Product');
       assertTransition(current.status, to);
@@ -85,5 +87,7 @@ export class ProductModerationService {
       );
       return SellerProductDto.from(product);
     });
+    await this.cache.invalidateProduct(id);
+    return result;
   }
 }

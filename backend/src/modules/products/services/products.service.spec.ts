@@ -1,4 +1,5 @@
 import { ERROR_CODE, PRODUCT_TYPE } from '#common/constants/index.js';
+import type { CacheService } from '#infrastructure/cache/cache.service.js';
 import type { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { SellerProfilesRepository } from '#modules/sellers/repositories/seller-profiles.repository.js';
 import type { CreateProductDto } from '../dto/product-input.dto.js';
@@ -53,13 +54,15 @@ function setup(current: ProductWithDetails | null = product()) {
   };
   const sellers = { findApproved: vi.fn().mockResolvedValue({ userId: 's1' }) };
   const events = { changed: vi.fn() };
+  const cache = { invalidateProduct: vi.fn() };
   const service = new ProductsService(
     prisma as unknown as PrismaService,
     repo as unknown as ProductsRepository,
     sellers as unknown as SellerProfilesRepository,
     events as unknown as ProductEvents,
+    cache as unknown as CacheService,
   );
-  return { service, repo, sellers, events, tx };
+  return { service, repo, sellers, events, tx, cache };
 }
 
 const fixed = {
@@ -175,8 +178,9 @@ describe('ProductsService', () => {
     });
 
     it('keeps a live product live for price and stock changes', async () => {
-      const { service, repo, events } = setup();
+      const { service, repo, events, cache } = setup();
       await service.update('s1', 'p1', { version: 3, price: 900, stock: 0 });
+      expect(cache.invalidateProduct).toHaveBeenCalledWith('p1');
       expect(repo.updateIfVersion).toHaveBeenCalledWith(
         'p1',
         3,

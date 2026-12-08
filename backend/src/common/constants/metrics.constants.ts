@@ -9,6 +9,7 @@ export const METRIC = {
   OUTBOX_PUBLISH_LAG: 'outbox_publish_lag_seconds',
   OUTBOX_PUBLISH_FAILURES: 'outbox_publish_failures_total',
   SEARCH_DEGRADED: 'search_degraded_total',
+  CACHE_REQUESTS: 'cache_requests_total',
   WS_CONNECTIONS: 'ws_connections',
 } as const;
 
@@ -19,6 +20,7 @@ export const METRIC_LABEL = {
   CODE: 'code',
   QUEUE: 'queue',
   RESULT: 'result',
+  CACHE: 'cache',
 } as const;
 
 export const HTTP_DURATION_BUCKETS = [

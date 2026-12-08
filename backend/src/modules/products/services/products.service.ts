@@ -18,6 +18,7 @@ import {
   ForbiddenActionException,
 } from '#common/exceptions/app.exception.js';
 import type { Prisma } from '#generated/prisma/client.js';
+import { CacheService } from '#infrastructure/cache/cache.service.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
 import { SellerProfilesRepository } from '#modules/sellers/repositories/seller-profiles.repository.js';
@@ -51,6 +52,7 @@ export class ProductsService {
     private readonly products: ProductsRepository,
     private readonly sellers: SellerProfilesRepository,
     private readonly events: ProductEvents,
+    private readonly cache: CacheService,
   ) {}
 
   async list(
@@ -94,56 +96,60 @@ export class ProductsService {
     dto: UpdateProductDto,
   ): Promise<SellerProductDto> {
     await this.assertApprovedSeller(sellerId);
-    return this.prisma.$transaction(async (tx) => {
-      const current = await this.requireOwned(sellerId, id, tx);
-      if (dto.version !== current.version)
-        throw this.staleVersion(current.version);
-      if (!PRODUCT_EDITABLE_STATUSES.includes(current.status)) {
-        throw new ConflictStateException(
-          ERROR_CODE.PRODUCT_NOT_EDITABLE,
-          `Product is ${current.status} and cannot be edited right now`,
+    return this.afterCommit(
+      id,
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requireOwned(sellerId, id, tx);
+        if (dto.version !== current.version)
+          throw this.staleVersion(current.version);
+        if (!PRODUCT_EDITABLE_STATUSES.includes(current.status)) {
+          throw new ConflictStateException(
+            ERROR_CODE.PRODUCT_NOT_EDITABLE,
+            `Product is ${current.status} and cannot be edited right now`,
+          );
+        }
+        this.assertFieldsMatchType(current.type, dto);
+        if (dto.categoryId && dto.categoryId !== current.categoryId) {
+          await this.assertCategory(dto.categoryId, tx);
+        }
+
+        const contentChanged = CONTENT_FIELDS.some(
+          (field) => dto[field] !== undefined && dto[field] !== current[field],
         );
-      }
-      this.assertFieldsMatchType(current.type, dto);
-      if (dto.categoryId && dto.categoryId !== current.categoryId) {
-        await this.assertCategory(dto.categoryId, tx);
-      }
+        const status: ProductStatus =
+          contentChanged && current.status === PRODUCT_STATUS.ACTIVE
+            ? PRODUCT_STATUS.PENDING_MODERATION
+            : current.status;
 
-      const contentChanged = CONTENT_FIELDS.some(
-        (field) => dto[field] !== undefined && dto[field] !== current[field],
-      );
-      const status: ProductStatus =
-        contentChanged && current.status === PRODUCT_STATUS.ACTIVE
-          ? PRODUCT_STATUS.PENDING_MODERATION
-          : current.status;
+        if (dto.auction)
+          await this.updateAuctionTerms(current, dto.auction, tx);
 
-      if (dto.auction) await this.updateAuctionTerms(current, dto.auction, tx);
+        const updated = await this.products.updateIfVersion(
+          id,
+          dto.version,
+          PRODUCT_EDITABLE_STATUSES,
+          {
+            title: dto.title,
+            description: dto.description,
+            categoryId: dto.categoryId,
+            price: dto.price,
+            stock: dto.stock,
+            status,
+            ...(status !== current.status ? { moderationNote: null } : {}),
+          },
+          tx,
+        );
+        if (!updated) throw this.staleVersion(current.version);
 
-      const updated = await this.products.updateIfVersion(
-        id,
-        dto.version,
-        PRODUCT_EDITABLE_STATUSES,
-        {
-          title: dto.title,
-          description: dto.description,
-          categoryId: dto.categoryId,
-          price: dto.price,
-          stock: dto.stock,
-          status,
-          ...(status !== current.status ? { moderationNote: null } : {}),
-        },
-        tx,
-      );
-      if (!updated) throw this.staleVersion(current.version);
-
-      return this.finish(
-        tx,
-        sellerId,
-        id,
-        DOMAIN_EVENT.PRODUCT_UPDATED,
-        current,
-      );
-    });
+        return this.finish(
+          tx,
+          sellerId,
+          id,
+          DOMAIN_EVENT.PRODUCT_UPDATED,
+          current,
+        );
+      }),
+    );
   }
 
   submit(sellerId: string, id: string): Promise<SellerProductDto> {
@@ -170,32 +176,35 @@ export class ProductsService {
   }
 
   async remove(sellerId: string, id: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const current = await this.requireOwned(sellerId, id, tx);
-      if (current.status === PRODUCT_STATUS.PENDING_MODERATION) {
-        throw new ConflictStateException(
-          ERROR_CODE.PRODUCT_NOT_EDITABLE,
-          'Product is under moderation',
+    await this.afterCommit(
+      id,
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requireOwned(sellerId, id, tx);
+        if (current.status === PRODUCT_STATUS.PENDING_MODERATION) {
+          throw new ConflictStateException(
+            ERROR_CODE.PRODUCT_NOT_EDITABLE,
+            'Product is under moderation',
+          );
+        }
+        assertAuctionUnlocked(current.auction);
+        const removed = await this.products.updateIfVersion(
+          id,
+          current.version,
+          [current.status],
+          { deletedAt: new Date(), status: PRODUCT_STATUS.ARCHIVED },
+          tx,
         );
-      }
-      assertAuctionUnlocked(current.auction);
-      const removed = await this.products.updateIfVersion(
-        id,
-        current.version,
-        [current.status],
-        { deletedAt: new Date(), status: PRODUCT_STATUS.ARCHIVED },
-        tx,
-      );
-      if (!removed) throw this.staleVersion(current.version);
+        if (!removed) throw this.staleVersion(current.version);
 
-      const product = await tx.product.findUniqueOrThrow({ where: { id } });
-      await this.events.changed(
-        tx,
-        product,
-        DOMAIN_EVENT.PRODUCT_DELETED,
-        current,
-      );
-    });
+        const product = await tx.product.findUniqueOrThrow({ where: { id } });
+        await this.events.changed(
+          tx,
+          product,
+          DOMAIN_EVENT.PRODUCT_DELETED,
+          current,
+        );
+      }),
+    );
   }
 
   private async transition(
@@ -205,31 +214,40 @@ export class ProductsService {
     guard: (current: ProductWithDetails) => void,
   ): Promise<SellerProductDto> {
     await this.assertApprovedSeller(sellerId);
-    return this.prisma.$transaction(async (tx) => {
-      const current = await this.requireOwned(sellerId, id, tx);
-      assertTransition(current.status, to);
-      guard(current);
-      const changed = await this.products.updateIfVersion(
-        id,
-        current.version,
-        [current.status],
-        {
-          status: to,
-          ...(to === PRODUCT_STATUS.PENDING_MODERATION
-            ? { moderationNote: null }
-            : {}),
-        },
-        tx,
-      );
-      if (!changed) throw this.staleVersion(current.version);
-      return this.finish(
-        tx,
-        sellerId,
-        id,
-        DOMAIN_EVENT.PRODUCT_UPDATED,
-        current,
-      );
-    });
+    return this.afterCommit(
+      id,
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requireOwned(sellerId, id, tx);
+        assertTransition(current.status, to);
+        guard(current);
+        const changed = await this.products.updateIfVersion(
+          id,
+          current.version,
+          [current.status],
+          {
+            status: to,
+            ...(to === PRODUCT_STATUS.PENDING_MODERATION
+              ? { moderationNote: null }
+              : {}),
+          },
+          tx,
+        );
+        if (!changed) throw this.staleVersion(current.version);
+        return this.finish(
+          tx,
+          sellerId,
+          id,
+          DOMAIN_EVENT.PRODUCT_UPDATED,
+          current,
+        );
+      }),
+    );
+  }
+
+  private async afterCommit<T>(id: string, work: Promise<T>): Promise<T> {
+    const result = await work;
+    await this.cache.invalidateProduct(id);
+    return result;
   }
 
   private async finish(

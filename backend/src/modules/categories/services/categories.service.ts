@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
   AGGREGATE,
+  CACHE_KEY,
+  CACHE_TTL_SECONDS,
   CATEGORY_ACTION,
   CATEGORY_LIMITS,
   type CategoryAction,
@@ -16,6 +18,7 @@ import { slugify } from '#common/utils/slugify.js';
 import { Prisma, type Category } from '#generated/prisma/client.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
+import { CacheService } from '#infrastructure/cache/cache.service.js';
 import { OutboxWriter } from '#infrastructure/outbox/outbox.writer.js';
 import type {
   CreateCategoryDto,
@@ -41,10 +44,16 @@ export class CategoriesService {
     private readonly prisma: PrismaService,
     private readonly categories: CategoriesRepository,
     private readonly outbox: OutboxWriter,
+    private readonly cache: CacheService,
   ) {}
 
-  async tree(): Promise<CategoryTreeNodeDto[]> {
-    return new CategoryTree(await this.categories.findAll()).toNodes();
+  tree(): Promise<CategoryTreeNodeDto[]> {
+    return this.cache.getOrLoad(
+      'categories',
+      CACHE_KEY.categories,
+      CACHE_TTL_SECONDS.CATEGORIES,
+      async () => new CategoryTree(await this.categories.findAll()).toNodes(),
+    );
   }
 
   async details(slug: string): Promise<CategoryDetailsDto> {
@@ -131,13 +140,15 @@ export class CategoriesService {
     });
   }
 
-  private mutateTree<T>(
+  private async mutateTree<T>(
     work: (tree: CategoryTree, tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await this.categories.lockTree(tx);
       return work(new CategoryTree(await this.categories.findAll(tx)), tx);
     });
+    await this.cache.invalidateCategories();
+    return result;
   }
 
   private require(tree: CategoryTree, id: string): Category {

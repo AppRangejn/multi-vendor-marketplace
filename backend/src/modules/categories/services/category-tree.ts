@@ -60,6 +60,18 @@ export class CategoryTree {
     );
   }
 
+  subtreeIds(rootId: string): string[] {
+    if (!this.byId.has(rootId)) return [];
+    const ids: string[] = [];
+    const stack = [rootId];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      ids.push(id);
+      stack.push(...this.children(id).map((child) => child.id));
+    }
+    return ids;
+  }
+
   toNodes(parentId: string | null = null): CategoryTreeNodeDto[] {
     return this.children(parentId).map((category) =>
       Object.assign(CategoryResponseDto.from(category), {

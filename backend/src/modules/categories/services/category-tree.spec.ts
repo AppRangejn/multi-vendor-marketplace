@@ -55,4 +55,11 @@ describe('CategoryTree', () => {
     expect(tree.slugs('books').has('books')).toBe(false);
     expect(tree.slugs().has('books')).toBe(true);
   });
+
+  it('collects a subtree including the root', () => {
+    expect(tree.subtreeIds('electronics').sort()).toEqual(
+      ['android', 'electronics', 'laptops', 'phones'].sort(),
+    );
+    expect(tree.subtreeIds('missing')).toEqual([]);
+  });
 });

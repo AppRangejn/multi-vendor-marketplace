@@ -86,6 +86,13 @@ export class MetricsService {
     registers: [this.registry],
   });
 
+  readonly cacheRequests = new Counter({
+    name: METRIC.CACHE_REQUESTS,
+    help: 'Cache lookups by cache name and result (hit, miss, error)',
+    labelNames: [L.CACHE, L.RESULT],
+    registers: [this.registry],
+  });
+
   readonly wsConnections = new Gauge({
     name: METRIC.WS_CONNECTIONS,
     help: 'Open WebSocket connections',

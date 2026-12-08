@@ -1,5 +1,6 @@
 import { ERROR_CODE } from '#common/constants/index.js';
 import { Prisma, type Category } from '#generated/prisma/client.js';
+import type { CacheService } from '#infrastructure/cache/cache.service.js';
 import type { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { OutboxWriter } from '#infrastructure/outbox/outbox.writer.js';
 import type { CategoriesRepository } from '../repositories/categories.repository.js';
@@ -35,20 +36,23 @@ function setup(existing: Category[]) {
     $transaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})),
   };
   const outbox = { append: vi.fn() };
+  const cache = { invalidateCategories: vi.fn(), getOrLoad: vi.fn() };
   const service = new CategoriesService(
     prisma as unknown as PrismaService,
     repo as unknown as CategoriesRepository,
     outbox as unknown as OutboxWriter,
+    cache as unknown as CacheService,
   );
-  return { service, repo, outbox };
+  return { service, repo, outbox, cache };
 }
 
 describe('CategoriesService', () => {
   it('generates a transliterated slug and publishes category.changed', async () => {
-    const { service, repo, outbox } = setup([]);
+    const { service, repo, outbox, cache } = setup([]);
     await service.create({ name: 'Побутова техніка' });
 
     expect(repo.lockTree).toHaveBeenCalled();
+    expect(cache.invalidateCategories).toHaveBeenCalled();
     expect(repo.create).toHaveBeenCalledWith(
       { name: 'Побутова техніка', slug: 'pobutova-tekhnika', parentId: null },
       expect.anything(),
