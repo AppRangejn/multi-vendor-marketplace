@@ -16,7 +16,10 @@ export const REFRESH_COOKIE_PATH = `/${API_PREFIX}/v${API_DEFAULT_VERSION}/auth`
 export const OAUTH_STATE_COOKIE_PATH = `${REFRESH_COOKIE_PATH}/google`;
 
 export const IDEMPOTENCY = {
+  KEY_MIN_LENGTH: 8,
   KEY_MAX_LENGTH: 128,
+  KEY_PATTERN: /^[\x21-\x7E]+$/,
+  PENDING_RESPONSE_STATUS: 0,
   TTL_MS: 24 * 60 * 60_000,
   SCOPE: {
     CHECKOUT: 'checkout',

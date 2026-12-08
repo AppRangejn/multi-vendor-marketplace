@@ -9,6 +9,7 @@ import { CatalogService } from './services/catalog.service.js';
 import { ProductEvents } from './services/product-events.js';
 import { ProductModerationService } from './services/product-moderation.service.js';
 import { ProductsService } from './services/products.service.js';
+import { StockService } from './services/stock.service.js';
 
 @Module({
   imports: [SellersModule, CategoriesModule],
@@ -23,7 +24,8 @@ import { ProductsService } from './services/products.service.js';
     ProductsService,
     ProductModerationService,
     CatalogService,
+    StockService,
   ],
-  exports: [ProductsRepository, CatalogService],
+  exports: [ProductsRepository, CatalogService, StockService],
 })
 export class ProductsModule {}

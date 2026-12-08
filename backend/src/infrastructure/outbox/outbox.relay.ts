@@ -159,6 +159,9 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
         },
       },
     });
+    await this.prisma.idempotencyKey.deleteMany({
+      where: { expiresAt: { lt: now } },
+    });
   }
 
   private async publish(event: DomainEvent): Promise<void> {

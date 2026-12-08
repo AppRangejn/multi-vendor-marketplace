@@ -38,7 +38,12 @@ export class CacheService {
   }
 
   async invalidateProduct(productId: string): Promise<void> {
-    await this.delete(CACHE_KEY.product(productId));
+    await this.invalidateProducts([productId]);
+  }
+
+  async invalidateProducts(productIds: readonly string[]): Promise<void> {
+    if (productIds.length === 0) return;
+    await this.delete(...productIds.map((id) => CACHE_KEY.product(id)));
     await this.bumpCatalogGeneration();
   }
 

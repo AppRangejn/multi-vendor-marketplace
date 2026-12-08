@@ -4,6 +4,7 @@ import { OutboxRelayModule } from '#infrastructure/outbox/outbox-relay.module.js
 import { OutboxModule } from '#infrastructure/outbox/outbox.module.js';
 import { QueueWorkersModule } from '#infrastructure/queue/queue-workers.module.js';
 import { QueueModule } from '#infrastructure/queue/queue.module.js';
+import { CartWorkerModule } from '#modules/cart/cart.worker.module.js';
 import { ProductsWorkerModule } from '#modules/products/products.worker.module.js';
 import { SearchSyncWorkerModule } from '#modules/search-sync/search-sync.worker.module.js';
 
@@ -16,6 +17,7 @@ import { SearchSyncWorkerModule } from '#modules/search-sync/search-sync.worker.
     QueueWorkersModule,
     ProductsWorkerModule,
     SearchSyncWorkerModule,
+    CartWorkerModule,
   ],
 })
 export class WorkerModule {}
