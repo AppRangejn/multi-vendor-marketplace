@@ -11,6 +11,7 @@ import { RateLimitModule } from '#infrastructure/rate-limit/rate-limit.module.js
 import { AuthModule } from '#modules/auth/auth.module.js';
 import { JwtAuthGuard } from '#modules/auth/guards/jwt-auth.guard.js';
 import { CategoriesModule } from '#modules/categories/categories.module.js';
+import { ProductsModule } from '#modules/products/products.module.js';
 import { SellersModule } from '#modules/sellers/sellers.module.js';
 import { UsersModule } from '#modules/users/users.module.js';
 
@@ -24,6 +25,7 @@ import { UsersModule } from '#modules/users/users.module.js';
     AuthModule,
     SellersModule,
     CategoriesModule,
+    ProductsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

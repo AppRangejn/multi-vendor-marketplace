@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { SellersModule } from '#modules/sellers/sellers.module.js';
+import { AdminProductsController } from './controllers/admin-products.controller.js';
+import { CatalogController } from './controllers/catalog.controller.js';
+import { SellerProductsController } from './controllers/seller-products.controller.js';
+import { ProductsRepository } from './repositories/products.repository.js';
+import { CatalogService } from './services/catalog.service.js';
+import { ProductEvents } from './services/product-events.js';
+import { ProductModerationService } from './services/product-moderation.service.js';
+import { ProductsService } from './services/products.service.js';
+
+@Module({
+  imports: [SellersModule],
+  controllers: [
+    CatalogController,
+    SellerProductsController,
+    AdminProductsController,
+  ],
+  providers: [
+    ProductsRepository,
+    ProductEvents,
+    ProductsService,
+    ProductModerationService,
+    CatalogService,
+  ],
+  exports: [ProductsRepository, CatalogService],
+})
+export class ProductsModule {}
