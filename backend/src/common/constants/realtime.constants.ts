@@ -3,6 +3,7 @@ export const WS_NAMESPACE = '/realtime';
 export const WS_CLIENT_EVENT = {
   SUBSCRIBE: 'subscribe',
   UNSUBSCRIBE: 'unsubscribe',
+  AUTHENTICATE: 'authenticate',
 } as const;
 
 export const WS_SERVER_EVENT = {
@@ -11,6 +12,7 @@ export const WS_SERVER_EVENT = {
   ORDER_UPDATED: 'order.updated',
   SELLER_ORDER_CREATED: 'seller-order.created',
   NOTIFICATION: 'notification',
+  SESSION_EXPIRED: 'session.expired',
 } as const;
 export type WsServerEvent =
   (typeof WS_SERVER_EVENT)[keyof typeof WS_SERVER_EVENT];

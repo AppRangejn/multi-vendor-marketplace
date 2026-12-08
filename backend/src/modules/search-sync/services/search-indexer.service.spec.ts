@@ -1,3 +1,4 @@
+import type { CacheService } from '#infrastructure/cache/cache.service.js';
 import type { RedisLockService } from '#infrastructure/redis/redis-lock.service.js';
 import { LockUnavailableError } from '#infrastructure/redis/redis-lock.service.js';
 import type { SearchEngine } from '#infrastructure/search/search-engine.port.js';
@@ -43,13 +44,18 @@ function setup() {
       (_keys: string[], _ttl: number, work: () => Promise<unknown>) => work(),
     ),
   };
+  const cache = {
+    invalidateProducts: vi.fn().mockResolvedValue(undefined),
+    bumpCatalogGeneration: vi.fn().mockResolvedValue(undefined),
+  };
   const indexer = new SearchIndexerService(
     search as unknown as SearchEngine,
     products as unknown as ProductsRepository,
     categories as unknown as CategoriesRepository,
     locks as unknown as RedisLockService,
+    cache as unknown as CacheService,
   );
-  return { indexer, search, products, locks };
+  return { indexer, search, products, locks, cache };
 }
 
 describe('SearchIndexerService', () => {
@@ -86,5 +92,33 @@ describe('SearchIndexerService', () => {
 
     await indexer.syncProducts(['p1']);
     expect(locks.withLocks).toHaveBeenCalledTimes(2);
+  });
+
+  it('invalidates the cache only after the index write has landed', async () => {
+    const { indexer, search, products, cache } = setup();
+    products.findManyByIds.mockResolvedValue([row('live')]);
+    const order: string[] = [];
+    search.upsertProducts.mockImplementation(() => {
+      order.push('index');
+      return Promise.resolve();
+    });
+    cache.invalidateProducts.mockImplementation(() => {
+      order.push('cache');
+      return Promise.resolve();
+    });
+
+    await indexer.syncProducts(['live']);
+
+    expect(order).toEqual(['index', 'cache']);
+    expect(cache.invalidateProducts).toHaveBeenCalledWith(['live']);
+  });
+
+  it('does not invalidate the cache when the index write fails', async () => {
+    const { indexer, search, products, cache } = setup();
+    products.findManyByIds.mockResolvedValue([row('live')]);
+    search.upsertProducts.mockRejectedValue(new Error('meili down'));
+
+    await expect(indexer.syncProducts(['live'])).rejects.toThrow('meili down');
+    expect(cache.invalidateProducts).not.toHaveBeenCalled();
   });
 });

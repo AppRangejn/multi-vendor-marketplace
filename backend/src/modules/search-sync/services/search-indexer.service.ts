@@ -7,6 +7,7 @@ import {
   SEARCH_LIMITS,
 } from '#common/constants/index.js';
 import { ConflictStateException } from '#common/exceptions/app.exception.js';
+import { CacheService } from '#infrastructure/cache/cache.service.js';
 import {
   LockUnavailableError,
   RedisLockService,
@@ -31,6 +32,7 @@ export class SearchIndexerService {
     private readonly products: ProductsRepository,
     private readonly categories: CategoriesRepository,
     private readonly locks: RedisLockService,
+    private readonly cache: CacheService,
   ) {}
 
   async syncProducts(ids: readonly string[]): Promise<void> {
@@ -96,6 +98,7 @@ export class SearchIndexerService {
     });
 
     await this.syncProducts(await this.products.findIdsChangedSince(startedAt));
+    await this.cache.bumpCatalogGeneration();
     return indexed;
   }
 
@@ -107,6 +110,7 @@ export class SearchIndexerService {
           SEARCH_LIMITS.INDEX_LOCK_TTL_MS,
           () => this.writeChunk(ids),
         );
+        await this.cache.invalidateProducts(ids);
         return;
       } catch (error) {
         if (

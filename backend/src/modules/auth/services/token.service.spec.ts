@@ -55,6 +55,21 @@ describe('TokenService', () => {
     await expect(service.verifyAccessToken(accessToken)).resolves.toEqual(user);
   });
 
+  it('exposes when a verified access token expires', async () => {
+    const { service } = setup();
+    const user = { id: 'user-1', email: 'a@b.c', roles: [ROLE.CUSTOMER] };
+    const before = Math.floor(Date.now() / 1000) * 1000;
+    const { accessToken } = await service.signAccessToken(user);
+    const session = await service.verifyAccessSession(accessToken);
+    expect(session.user).toEqual(user);
+    expect(session.expiresAt.getTime()).toBeGreaterThanOrEqual(
+      before + 900_000,
+    );
+    expect(session.expiresAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 900_000,
+    );
+  });
+
   it('rejects a token signed with another secret', async () => {
     const { service } = setup();
     const forged = await new JwtService({ secret: 'y'.repeat(32) }).signAsync({

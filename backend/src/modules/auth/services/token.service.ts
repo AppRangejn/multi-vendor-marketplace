@@ -18,6 +18,15 @@ interface AccessTokenPayload {
   roles: Role[];
 }
 
+interface VerifiedAccessTokenPayload extends AccessTokenPayload {
+  exp: number;
+}
+
+export interface AccessSession {
+  user: AuthUser;
+  expiresAt: Date;
+}
+
 export interface AccessToken {
   accessToken: string;
   expiresIn: number;
@@ -32,10 +41,13 @@ class ConcurrentRotationError extends Error {}
 
 const KNOWN_ROLES = new Set<string>(Object.values(ROLE));
 
-const isAccessTokenPayload = (value: unknown): value is AccessTokenPayload => {
-  const payload = value as Partial<AccessTokenPayload> | null;
+const isAccessTokenPayload = (
+  value: unknown,
+): value is VerifiedAccessTokenPayload => {
+  const payload = value as Partial<VerifiedAccessTokenPayload> | null;
   return (
     typeof payload?.sub === 'string' &&
+    typeof payload.exp === 'number' &&
     typeof payload.email === 'string' &&
     Array.isArray(payload.roles) &&
     payload.roles.every((role) => KNOWN_ROLES.has(role))
@@ -73,6 +85,10 @@ export class TokenService {
   }
 
   async verifyAccessToken(token: string): Promise<AuthUser> {
+    return (await this.verifyAccessSession(token)).user;
+  }
+
+  async verifyAccessSession(token: string): Promise<AccessSession> {
     let payload: unknown;
     try {
       payload = await this.jwt.verifyAsync(token);
@@ -80,7 +96,10 @@ export class TokenService {
       throw this.invalidAccessToken();
     }
     if (!isAccessTokenPayload(payload)) throw this.invalidAccessToken();
-    return { id: payload.sub, email: payload.email, roles: payload.roles };
+    return {
+      user: { id: payload.sub, email: payload.email, roles: payload.roles },
+      expiresAt: new Date(payload.exp * 1000),
+    };
   }
 
   async issueRefreshToken(userId: string, meta: ClientMeta): Promise<string> {

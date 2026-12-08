@@ -1,4 +1,9 @@
-import { ERROR_CODE, ROLE, WS_LIMITS } from '#common/constants/index.js';
+import {
+  ERROR_CODE,
+  ROLE,
+  WS_LIMITS,
+  WS_SERVER_EVENT,
+} from '#common/constants/index.js';
 import { EntityNotFoundException } from '#common/exceptions/app.exception.js';
 import type { MetricsService } from '#infrastructure/observability/metrics.service.js';
 import type { TokenService } from '#modules/auth/services/token.service.js';
@@ -6,14 +11,20 @@ import type { RealtimeSnapshotsService } from '../services/realtime-snapshots.se
 import { RealtimeGateway } from './realtime.gateway.js';
 
 const PRODUCT_ID = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+const SESSION_MS = 15 * 60_000;
+
+const session = (
+  id = 'seller',
+  roles = [ROLE.CUSTOMER, ROLE.SELLER],
+  ttlMs = SESSION_MS,
+) => ({
+  user: { id, email: `${id}@example.com`, roles },
+  expiresAt: new Date(Date.now() + ttlMs),
+});
 
 function setup() {
   const tokens = {
-    verifyAccessToken: vi.fn().mockResolvedValue({
-      id: 'seller',
-      email: 's@example.com',
-      roles: [ROLE.CUSTOMER, ROLE.SELLER],
-    }),
+    verifyAccessSession: vi.fn().mockImplementation(() => session()),
   };
   const snapshots = {
     snapshot: vi.fn().mockResolvedValue({ productId: PRODUCT_ID, stock: 3 }),
@@ -35,6 +46,7 @@ function setup() {
     data: {} as Record<string, unknown>,
     join: vi.fn().mockResolvedValue(undefined),
     leave: vi.fn().mockResolvedValue(undefined),
+    emit: vi.fn(),
   });
   const handshake = (client: ReturnType<typeof socket>) =>
     new Promise<Error | undefined>((resolve) => middleware(client, resolve));
@@ -42,12 +54,16 @@ function setup() {
 }
 
 describe('RealtimeGateway', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('lets anonymous clients connect without private rooms', async () => {
     const { gateway, socket, handshake, tokens } = setup();
     const client = socket();
     expect(await handshake(client)).toBeUndefined();
     await gateway.handleConnection(client as never);
-    expect(tokens.verifyAccessToken).not.toHaveBeenCalled();
+    expect(tokens.verifyAccessSession).not.toHaveBeenCalled();
     expect(client.join).not.toHaveBeenCalled();
   });
 
@@ -59,7 +75,7 @@ describe('RealtimeGateway', () => {
     });
     expect(await handshake(client)).toBeUndefined();
     await gateway.handleConnection(client as never);
-    expect(tokens.verifyAccessToken).toHaveBeenCalledWith('abc');
+    expect(tokens.verifyAccessSession).toHaveBeenCalledWith('abc');
     expect(client.join.mock.calls).toEqual([
       ['user:seller'],
       ['seller:seller'],
@@ -68,7 +84,7 @@ describe('RealtimeGateway', () => {
 
   it('refuses the handshake with an invalid token', async () => {
     const { socket, handshake, tokens } = setup();
-    tokens.verifyAccessToken.mockRejectedValue(new Error('bad'));
+    tokens.verifyAccessSession.mockRejectedValue(new Error('bad'));
     const error = await handshake(
       socket({ auth: { token: 'x' }, headers: {} }),
     );
@@ -152,6 +168,111 @@ describe('RealtimeGateway', () => {
     ).toMatchObject({
       ok: false,
       error: { code: ERROR_CODE.SUBSCRIPTION_LIMIT_EXCEEDED },
+    });
+  });
+
+  it('drops private rooms but keeps public subscriptions when the token expires', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake } = setup();
+    const client = socket({ auth: { token: 'abc' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    await gateway.subscribe(client as never, {
+      channel: 'auction',
+      id: PRODUCT_ID,
+    });
+
+    await vi.advanceTimersByTimeAsync(SESSION_MS);
+
+    expect(client.leave.mock.calls).toEqual([
+      ['user:seller'],
+      ['seller:seller'],
+    ]);
+    expect(client.data.user).toBeUndefined();
+    expect(client.data.subscriptions).toEqual(
+      new Set([`auction:${PRODUCT_ID}`]),
+    );
+    expect(client.emit).toHaveBeenCalledWith(
+      WS_SERVER_EVENT.SESSION_EXPIRED,
+      expect.objectContaining({ code: ERROR_CODE.ACCESS_TOKEN_INVALID }),
+    );
+  });
+
+  it('extends the session when the client sends a fresh token', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket({ auth: { token: 'abc' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+
+    await vi.advanceTimersByTimeAsync(SESSION_MS - 1_000);
+    tokens.verifyAccessSession.mockResolvedValueOnce(session());
+    const ack = await gateway.reauthenticate(client as never, {
+      token: 'fresh',
+    });
+    expect(ack).toMatchObject({ ok: true, userId: 'seller' });
+
+    await vi.advanceTimersByTimeAsync(SESSION_MS - 1_000);
+    expect(client.emit).not.toHaveBeenCalled();
+    expect(client.data.user).toMatchObject({ id: 'seller' });
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(client.emit).toHaveBeenCalledWith(
+      WS_SERVER_EVENT.SESSION_EXPIRED,
+      expect.any(Object),
+    );
+  });
+
+  it('lets an anonymous connection sign in and join its private rooms', async () => {
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket();
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    tokens.verifyAccessSession.mockResolvedValueOnce(
+      session('buyer', [ROLE.CUSTOMER]),
+    );
+
+    const ack = await gateway.reauthenticate(client as never, { token: 't' });
+
+    expect(ack).toMatchObject({ ok: true, userId: 'buyer' });
+    expect(client.join).toHaveBeenCalledWith('user:buyer');
+    expect(client.join).not.toHaveBeenCalledWith('seller:buyer');
+  });
+
+  it('leaves the seller room when a fresh token no longer has the role', async () => {
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket({ auth: { token: 'abc' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    tokens.verifyAccessSession.mockResolvedValueOnce(
+      session('seller', [ROLE.CUSTOMER]),
+    );
+
+    await gateway.reauthenticate(client as never, { token: 'demoted' });
+
+    expect(client.leave).toHaveBeenCalledWith('seller:seller');
+  });
+
+  it('refuses to switch a connection to another user or accept a bad token', async () => {
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket({ auth: { token: 'abc' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+
+    tokens.verifyAccessSession.mockResolvedValueOnce(session('intruder'));
+    expect(
+      await gateway.reauthenticate(client as never, { token: 'other' }),
+    ).toMatchObject({ ok: false, error: { code: ERROR_CODE.FORBIDDEN } });
+    expect(client.data.user).toMatchObject({ id: 'seller' });
+
+    tokens.verifyAccessSession.mockRejectedValueOnce(new Error('bad'));
+    expect(
+      await gateway.reauthenticate(client as never, { token: 'bad' }),
+    ).toMatchObject({ ok: false, error: { code: ERROR_CODE.UNAUTHORIZED } });
+
+    expect(await gateway.reauthenticate(client as never, {})).toMatchObject({
+      ok: false,
+      error: { code: ERROR_CODE.VALIDATION_FAILED },
     });
   });
 });
