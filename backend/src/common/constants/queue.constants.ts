@@ -29,6 +29,12 @@ export const JOB_DEFAULTS = {
   removeOnFail: { age: 7 * 24 * 60 * 60 },
 } as const;
 
+export const JOB_RESULT = {
+  COMPLETED: 'completed',
+  FAILED: 'failed',
+} as const;
+export type JobResult = (typeof JOB_RESULT)[keyof typeof JOB_RESULT];
+
 export const WORKER_CONCURRENCY: Readonly<Record<QueueName, number>> = {
   'search-sync': 5,
   'cache-invalidation': 10,

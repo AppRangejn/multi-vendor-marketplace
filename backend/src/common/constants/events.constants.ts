@@ -55,7 +55,27 @@ export const EVENT_ROUTING: Readonly<
   'dispute.resolved': [QUEUE.NOTIFICATIONS, QUEUE.ANALYTICS],
 };
 
+export const AGGREGATE = {
+  SELLER: 'seller',
+  CATEGORY: 'category',
+  PRODUCT: 'product',
+  CART: 'cart',
+  ORDER: 'order',
+  SELLER_ORDER: 'seller_order',
+  PAYMENT: 'payment',
+  AUCTION: 'auction',
+  REVIEW: 'review',
+  DISPUTE: 'dispute',
+} as const;
+export type AggregateType = (typeof AGGREGATE)[keyof typeof AGGREGATE];
+
 export const OUTBOX_DEFAULTS = {
   POLL_INTERVAL_MS: 200,
   BATCH_SIZE: 100,
+  TRANSACTION_TIMEOUT_MS: 15_000,
+  PUBLISH_TIMEOUT_MS: 5_000,
+  LAST_ERROR_MAX_LENGTH: 2_000,
+  PRUNE_INTERVAL_MS: 60 * 60_000,
+  PUBLISHED_RETENTION_DAYS: 7,
+  PROCESSED_RETENTION_DAYS: 30,
 } as const;

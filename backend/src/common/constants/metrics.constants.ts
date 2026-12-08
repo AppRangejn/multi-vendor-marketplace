@@ -7,6 +7,7 @@ export const METRIC = {
   QUEUE_JOBS_FAILED: 'queue_jobs_failed_total',
   OUTBOX_PENDING: 'outbox_pending_events',
   OUTBOX_PUBLISH_LAG: 'outbox_publish_lag_seconds',
+  OUTBOX_PUBLISH_FAILURES: 'outbox_publish_failures_total',
   SEARCH_DEGRADED: 'search_degraded_total',
   WS_CONNECTIONS: 'ws_connections',
 } as const;

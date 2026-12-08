@@ -74,6 +74,12 @@ export class MetricsService {
     registers: [this.registry],
   });
 
+  readonly outboxPublishFailures = new Counter({
+    name: METRIC.OUTBOX_PUBLISH_FAILURES,
+    help: 'Outbox events that failed to reach the queue on a relay attempt',
+    registers: [this.registry],
+  });
+
   readonly searchDegraded = new Counter({
     name: METRIC.SEARCH_DEGRADED,
     help: 'Catalog queries served by the Postgres fallback',

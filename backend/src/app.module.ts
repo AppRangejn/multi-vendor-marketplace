@@ -5,6 +5,7 @@ import { RolesGuard } from '#common/guards/roles.guard.js';
 import { createValidationPipe } from '#common/pipes/validation.pipe.js';
 import { HealthModule } from '#infrastructure/health/health.module.js';
 import { InfrastructureModule } from '#infrastructure/infrastructure.module.js';
+import { OutboxModule } from '#infrastructure/outbox/outbox.module.js';
 import { AppThrottlerGuard } from '#infrastructure/rate-limit/app-throttler.guard.js';
 import { RateLimitModule } from '#infrastructure/rate-limit/rate-limit.module.js';
 import { AuthModule } from '#modules/auth/auth.module.js';
@@ -14,6 +15,7 @@ import { UsersModule } from '#modules/users/users.module.js';
 @Module({
   imports: [
     InfrastructureModule,
+    OutboxModule,
     RateLimitModule,
     HealthModule,
     UsersModule,

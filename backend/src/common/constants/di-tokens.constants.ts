@@ -3,4 +3,5 @@ export const DI_TOKEN = {
   MEILI_CLIENT: Symbol('MEILI_CLIENT'),
   SEARCH_ENGINE: Symbol('SEARCH_ENGINE'),
   PAYMENT_GATEWAY: Symbol('PAYMENT_GATEWAY'),
+  EVENT_BUS: Symbol('EVENT_BUS'),
 } as const;
