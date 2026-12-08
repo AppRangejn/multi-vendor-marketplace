@@ -2,6 +2,7 @@ export * from './app.constants.js';
 export * from './auction.constants.js';
 export * from './auth.constants.js';
 export * from './cache.constants.js';
+export * from './category.constants.js';
 export * from './di-tokens.constants.js';
 export * from './dispute.constants.js';
 export * from './error-codes.constants.js';
