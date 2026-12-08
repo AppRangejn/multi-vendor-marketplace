@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
 
 FROM node:22-alpine AS build
-# npm 10 crashes on vitest's peer cycle (arborist "edgesOut"); npm 11 is required.
 RUN npm install -g npm@11
 WORKDIR /app
 COPY package.json package-lock.json ./

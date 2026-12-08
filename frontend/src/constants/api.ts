@@ -1,0 +1,30 @@
+export const API_BASE_URL = '/api/v1';
+
+export const API_PATH = {
+  AUTH_REFRESH: '/auth/refresh',
+  AUTH_LOGOUT: '/auth/logout',
+} as const;
+
+export const API_HEADER = {
+  AUTHORIZATION: 'Authorization',
+  IDEMPOTENCY_KEY: 'Idempotency-Key',
+  CORRELATION_ID: 'X-Correlation-Id',
+} as const;
+
+export const API_TAG = {
+  ME: 'Me',
+  CATEGORIES: 'Categories',
+  PRODUCTS: 'Products',
+  SELLER_PRODUCTS: 'SellerProducts',
+  AUCTIONS: 'Auctions',
+  CART: 'Cart',
+  ORDERS: 'Orders',
+  SELLER_ORDERS: 'SellerOrders',
+  REVIEWS: 'Reviews',
+  DISPUTES: 'Disputes',
+  SELLER_APPLICATION: 'SellerApplication',
+  FINANCE: 'Finance',
+  ANALYTICS: 'Analytics',
+} as const;
+
+export const API_TAG_TYPES = Object.values(API_TAG);

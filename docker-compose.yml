@@ -127,7 +127,6 @@ services:
       retries: 5
       start_period: 10s
 
-  # React SPA on nginx; proxies /api and /socket.io to the api service
   frontend:
     build:
       context: ./frontend
