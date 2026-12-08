@@ -35,6 +35,7 @@ import { RealtimeSnapshotsService } from '../services/realtime-snapshots.service
 interface SocketData {
   user?: AuthUser;
   session?: AccessSession;
+  boundUserId?: string;
   sessionTimer?: ReturnType<typeof setTimeout>;
   subscriptions: Set<string>;
 }
@@ -125,6 +126,7 @@ export class RealtimeGateway
   handleDisconnect(socket: RealtimeSocket): void {
     this.metrics.wsConnections.dec();
     clearTimeout(socket.data.sessionTimer);
+    socket.data.sessionTimer = undefined;
   }
 
   @SubscribeMessage(WS_CLIENT_EVENT.AUTHENTICATE)
@@ -148,14 +150,19 @@ export class RealtimeGateway
         'Access token is invalid or expired',
       );
     }
-    const current = socket.data.user;
-    if (current && current.id !== session.user.id) {
+    const bound = socket.data.boundUserId;
+    if (bound && bound !== session.user.id) {
       return failure(
         ERROR_CODE.FORBIDDEN,
         'A connection cannot switch to another user, reconnect instead',
       );
     }
-    await this.startSession(socket, session);
+    if (!(await this.startSession(socket, session))) {
+      return failure(
+        ERROR_CODE.CONFLICT,
+        'Superseded by a newer authentication or the connection closed',
+      );
+    }
     return {
       ok: true,
       userId: session.user.id,
@@ -227,42 +234,68 @@ export class RealtimeGateway
     const session = await this.tokens.verifyAccessSession(token);
     socket.data.session = session;
     socket.data.user = session.user;
+    socket.data.boundUserId = session.user.id;
   }
 
   private async startSession(
     socket: RealtimeSocket,
     session: AccessSession,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { user } = session;
+    socket.data.boundUserId = user.id;
     socket.data.session = session;
     socket.data.user = user;
+    clearTimeout(socket.data.sessionTimer);
+    socket.data.sessionTimer = undefined;
+    const current = () => socket.connected && socket.data.session === session;
+
     await socket.join(WS_ROOM.user(user.id));
+    if (!current()) return false;
     if (user.roles.includes(ROLE.SELLER)) {
       await socket.join(WS_ROOM.seller(user.id));
     } else {
       await socket.leave(WS_ROOM.seller(user.id));
     }
-    clearTimeout(socket.data.sessionTimer);
-    const delay = Math.min(
-      Math.max(session.expiresAt.getTime() - Date.now(), 0),
-      MAX_TIMER_DELAY_MS,
+    if (!current()) return false;
+    this.armSessionTimer(socket, session);
+    return true;
+  }
+
+  private armSessionTimer(
+    socket: RealtimeSocket,
+    session: AccessSession,
+  ): void {
+    const remaining = session.expiresAt.getTime() - Date.now();
+    socket.data.sessionTimer = setTimeout(
+      () => this.onSessionTimer(socket, session),
+      Math.min(Math.max(remaining, 0), MAX_TIMER_DELAY_MS),
     );
-    socket.data.sessionTimer = setTimeout(() => {
-      void this.expireSession(socket, session);
-    }, delay);
+  }
+
+  private onSessionTimer(socket: RealtimeSocket, session: AccessSession): void {
+    socket.data.sessionTimer = undefined;
+    if (!socket.connected || socket.data.session !== session) return;
+    if (session.expiresAt.getTime() - Date.now() > 0) {
+      this.armSessionTimer(socket, session);
+      return;
+    }
+    void this.expireSession(socket, session);
   }
 
   private async expireSession(
     socket: RealtimeSocket,
     session: AccessSession,
   ): Promise<void> {
-    if (socket.data.session !== session) return;
     const { user } = session;
     socket.data.session = undefined;
     socket.data.user = undefined;
-    socket.data.sessionTimer = undefined;
+    const stillExpired = () =>
+      socket.connected && socket.data.session === undefined;
+
     await socket.leave(WS_ROOM.user(user.id));
+    if (!stillExpired()) return;
     await socket.leave(WS_ROOM.seller(user.id));
+    if (!stillExpired()) return;
     socket.emit(WS_SERVER_EVENT.SESSION_EXPIRED, {
       code: ERROR_CODE.ACCESS_TOKEN_INVALID,
       expiredAt: session.expiresAt.toISOString(),

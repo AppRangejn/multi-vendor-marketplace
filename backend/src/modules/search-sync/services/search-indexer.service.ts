@@ -23,6 +23,10 @@ const LOCK_RETRIES = 5;
 const LOCK_RETRY_DELAY_MS = 200;
 const REINDEX_LOCK_TTL_MS = 10 * 60_000;
 
+interface SyncProgress {
+  written: boolean;
+}
+
 @Injectable()
 export class SearchIndexerService {
   private readonly logger = new Logger(SearchIndexerService.name);
@@ -36,9 +40,11 @@ export class SearchIndexerService {
   ) {}
 
   async syncProducts(ids: readonly string[]): Promise<void> {
-    const unique = [...new Set(ids)];
-    for (let i = 0; i < unique.length; i += SYNC_CHUNK) {
-      await this.syncChunk(unique.slice(i, i + SYNC_CHUNK));
+    const progress: SyncProgress = { written: false };
+    try {
+      await this.syncChunks(ids, progress);
+    } finally {
+      if (progress.written) await this.cache.bumpCatalogGeneration();
     }
   }
 
@@ -97,9 +103,26 @@ export class SearchIndexerService {
       }
     });
 
-    await this.syncProducts(await this.products.findIdsChangedSince(startedAt));
-    await this.cache.bumpCatalogGeneration();
+    try {
+      await this.syncChunks(
+        await this.products.findIdsChangedSince(startedAt),
+        { written: false },
+      );
+    } finally {
+      await this.cache.bumpCatalogGeneration();
+    }
     return indexed;
+  }
+
+  private async syncChunks(
+    ids: readonly string[],
+    progress: SyncProgress,
+  ): Promise<void> {
+    const unique = [...new Set(ids)];
+    for (let i = 0; i < unique.length; i += SYNC_CHUNK) {
+      await this.syncChunk(unique.slice(i, i + SYNC_CHUNK));
+      progress.written = true;
+    }
   }
 
   private async syncChunk(ids: string[]): Promise<void> {
@@ -110,7 +133,7 @@ export class SearchIndexerService {
           SEARCH_LIMITS.INDEX_LOCK_TTL_MS,
           () => this.writeChunk(ids),
         );
-        await this.cache.invalidateProducts(ids);
+        await this.cache.evictProducts(ids);
         return;
       } catch (error) {
         if (

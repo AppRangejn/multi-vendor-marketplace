@@ -12,6 +12,15 @@ import { RealtimeGateway } from './realtime.gateway.js';
 
 const PRODUCT_ID = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const SESSION_MS = 15 * 60_000;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
+const deferred = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
 
 const session = (
   id = 'seller',
@@ -42,6 +51,7 @@ function setup() {
     },
   } as never);
   const socket = (handshake: object = { auth: {}, headers: {} }) => ({
+    connected: true,
     handshake,
     data: {} as Record<string, unknown>,
     join: vi.fn().mockResolvedValue(undefined),
@@ -274,5 +284,143 @@ describe('RealtimeGateway', () => {
       ok: false,
       error: { code: ERROR_CODE.VALIDATION_FAILED },
     });
+  });
+
+  it('keeps the connection bound to its user after the session expires', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket({ auth: { token: 'abc' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    await vi.advanceTimersByTimeAsync(SESSION_MS);
+    expect(client.data.user).toBeUndefined();
+
+    tokens.verifyAccessSession.mockResolvedValueOnce(session('intruder'));
+    expect(
+      await gateway.reauthenticate(client as never, { token: 'other' }),
+    ).toMatchObject({ ok: false, error: { code: ERROR_CODE.FORBIDDEN } });
+    expect(client.join).not.toHaveBeenCalledWith('user:intruder');
+
+    tokens.verifyAccessSession.mockResolvedValueOnce(session());
+    expect(
+      await gateway.reauthenticate(client as never, { token: 'fresh' }),
+    ).toMatchObject({ ok: true, userId: 'seller' });
+  });
+
+  it('lets the last of two interleaved authentications own the session timer', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket();
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    const firstJoin = deferred();
+    client.join.mockImplementationOnce(() => firstJoin.promise);
+    tokens.verifyAccessSession
+      .mockResolvedValueOnce(session('seller', undefined, 2 * SESSION_MS))
+      .mockResolvedValueOnce(session('seller', undefined, SESSION_MS));
+
+    const first = gateway.reauthenticate(client as never, { token: 'a' });
+    await vi.advanceTimersByTimeAsync(0);
+    const second = gateway.reauthenticate(client as never, { token: 'b' });
+    await vi.advanceTimersByTimeAsync(0);
+    firstJoin.resolve();
+
+    expect(await first).toMatchObject({
+      ok: false,
+      error: { code: ERROR_CODE.CONFLICT },
+    });
+    expect(await second).toMatchObject({ ok: true });
+    expect(vi.getTimerCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(SESSION_MS);
+    expect(client.data.user).toBeUndefined();
+    expect(client.emit).toHaveBeenCalledWith(
+      WS_SERVER_EVENT.SESSION_EXPIRED,
+      expect.any(Object),
+    );
+  });
+
+  it('stops an expiry that a fresh authentication overtook', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket({ auth: { token: 'abc' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    const leavingUserRoom = deferred();
+    client.leave.mockImplementationOnce(() => leavingUserRoom.promise);
+
+    await vi.advanceTimersByTimeAsync(SESSION_MS);
+    expect(client.leave).toHaveBeenCalledWith('user:seller');
+
+    tokens.verifyAccessSession.mockResolvedValueOnce(session());
+    const ack = await gateway.reauthenticate(client as never, {
+      token: 'fresh',
+    });
+    leavingUserRoom.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(ack).toMatchObject({ ok: true });
+    expect(client.leave).not.toHaveBeenCalledWith('seller:seller');
+    expect(client.emit).not.toHaveBeenCalled();
+    expect(client.data.user).toMatchObject({ id: 'seller' });
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('arms no timer for a connection that closed while the session started', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake, tokens } = setup();
+    const client = socket();
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    const joining = deferred();
+    client.join.mockImplementationOnce(() => joining.promise);
+    tokens.verifyAccessSession.mockResolvedValueOnce(session());
+
+    const ack = gateway.reauthenticate(client as never, { token: 't' });
+    await vi.advanceTimersByTimeAsync(0);
+    client.connected = false;
+    gateway.handleDisconnect(client as never);
+    joining.resolve();
+
+    expect(await ack).toMatchObject({ ok: false });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(client.data.sessionTimer).toBeUndefined();
+  });
+
+  it('clears the session timer on disconnect', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake } = setup();
+    const client = socket({ auth: { token: 'abc' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    expect(vi.getTimerCount()).toBe(1);
+
+    client.connected = false;
+    gateway.handleDisconnect(client as never);
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('re-arms instead of expiring a session longer than the timer limit', async () => {
+    vi.useFakeTimers();
+    const { gateway, socket, handshake, tokens } = setup();
+    const ttlMs = 30 * 24 * 60 * 60_000;
+    tokens.verifyAccessSession.mockResolvedValueOnce(
+      session('seller', undefined, ttlMs),
+    );
+    const client = socket({ auth: { token: 'long' }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+
+    await vi.advanceTimersByTimeAsync(MAX_TIMER_DELAY_MS);
+    expect(client.emit).not.toHaveBeenCalled();
+    expect(client.data.user).toMatchObject({ id: 'seller' });
+    expect(vi.getTimerCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(ttlMs - MAX_TIMER_DELAY_MS);
+    expect(client.emit).toHaveBeenCalledWith(
+      WS_SERVER_EVENT.SESSION_EXPIRED,
+      expect.any(Object),
+    );
   });
 });

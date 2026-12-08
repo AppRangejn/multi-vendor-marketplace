@@ -45,7 +45,7 @@ function setup() {
     ),
   };
   const cache = {
-    invalidateProducts: vi.fn().mockResolvedValue(undefined),
+    evictProducts: vi.fn().mockResolvedValue(undefined),
     bumpCatalogGeneration: vi.fn().mockResolvedValue(undefined),
   };
   const indexer = new SearchIndexerService(
@@ -102,23 +102,82 @@ describe('SearchIndexerService', () => {
       order.push('index');
       return Promise.resolve();
     });
-    cache.invalidateProducts.mockImplementation(() => {
-      order.push('cache');
+    cache.evictProducts.mockImplementation(() => {
+      order.push('evict');
+      return Promise.resolve();
+    });
+    cache.bumpCatalogGeneration.mockImplementation(() => {
+      order.push('bump');
       return Promise.resolve();
     });
 
     await indexer.syncProducts(['live']);
 
-    expect(order).toEqual(['index', 'cache']);
-    expect(cache.invalidateProducts).toHaveBeenCalledWith(['live']);
+    expect(order).toEqual(['index', 'evict', 'bump']);
+    expect(cache.evictProducts).toHaveBeenCalledWith(['live']);
   });
 
-  it('does not invalidate the cache when the index write fails', async () => {
+  it('evicts product pages per chunk but bumps the catalog generation once', async () => {
+    const { indexer, products, cache } = setup();
+    products.findManyByIds.mockResolvedValue([]);
+    const ids = Array.from({ length: 250 }, (_, index) => `p${index}`);
+
+    await indexer.syncProducts(ids);
+
+    expect(cache.evictProducts).toHaveBeenCalledTimes(3);
+    expect(
+      cache.evictProducts.mock.calls.map(([chunk]) => chunk.length),
+    ).toEqual([100, 100, 50]);
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it('still bumps once for chunks already written when a later chunk fails', async () => {
+    const { indexer, search, products, cache } = setup();
+    products.findManyByIds.mockResolvedValue([row('live')]);
+    search.upsertProducts
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('meili down'));
+    const ids = Array.from({ length: 150 }, (_, index) => `p${index}`);
+
+    await expect(indexer.syncProducts(ids)).rejects.toThrow('meili down');
+    expect(cache.evictProducts).toHaveBeenCalledTimes(1);
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not touch the cache when nothing was written', async () => {
     const { indexer, search, products, cache } = setup();
     products.findManyByIds.mockResolvedValue([row('live')]);
     search.upsertProducts.mockRejectedValue(new Error('meili down'));
 
     await expect(indexer.syncProducts(['live'])).rejects.toThrow('meili down');
-    expect(cache.invalidateProducts).not.toHaveBeenCalled();
+    await indexer.syncProducts([]);
+    expect(cache.evictProducts).not.toHaveBeenCalled();
+    expect(cache.bumpCatalogGeneration).not.toHaveBeenCalled();
+  });
+
+  it('bumps the catalog generation once after a full rebuild', async () => {
+    const { indexer, search, products, cache } = setup();
+    const writer = { upsert: vi.fn().mockResolvedValue(undefined) };
+    Object.assign(search, {
+      rebuildProducts: vi.fn(
+        async (fill: (w: typeof writer) => Promise<void>) => fill(writer),
+      ),
+    });
+    Object.assign(products, {
+      findLiveBatch: vi
+        .fn()
+        .mockResolvedValueOnce([row('a'), row('b')])
+        .mockResolvedValueOnce([]),
+      findIdsChangedSince: vi
+        .fn()
+        .mockResolvedValue(
+          Array.from({ length: 150 }, (_, index) => `p${index}`),
+        ),
+    });
+    products.findManyByIds.mockResolvedValue([]);
+
+    await expect(indexer.reindexAll()).resolves.toBe(2);
+    expect(cache.evictProducts).toHaveBeenCalledTimes(2);
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
   });
 });
