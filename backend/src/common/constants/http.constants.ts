@@ -3,7 +3,12 @@ import { API_DEFAULT_VERSION, API_PREFIX } from './app.constants.js';
 export const HEADER = {
   CORRELATION_ID: 'x-correlation-id',
   IDEMPOTENCY_KEY: 'idempotency-key',
+  CACHE_CONTROL: 'Cache-Control',
+  CONTENT_TYPE: 'Content-Type',
+  CONTENT_DISPOSITION: 'Content-Disposition',
 } as const;
+
+export const CACHE_CONTROL_NO_STORE = 'no-store';
 
 export const CORRELATION_ID_MAX_LENGTH = 128;
 

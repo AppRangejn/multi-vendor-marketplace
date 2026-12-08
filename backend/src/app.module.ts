@@ -8,6 +8,7 @@ import { InfrastructureModule } from '#infrastructure/infrastructure.module.js';
 import { OutboxModule } from '#infrastructure/outbox/outbox.module.js';
 import { AppThrottlerGuard } from '#infrastructure/rate-limit/app-throttler.guard.js';
 import { RateLimitModule } from '#infrastructure/rate-limit/rate-limit.module.js';
+import { AnalyticsModule } from '#modules/analytics/analytics.module.js';
 import { AuthModule } from '#modules/auth/auth.module.js';
 import { JwtAuthGuard } from '#modules/auth/guards/jwt-auth.guard.js';
 import { BiddingModule } from '#modules/bidding/bidding.module.js';
@@ -40,6 +41,7 @@ import { UsersModule } from '#modules/users/users.module.js';
     ReviewsModule,
     DisputesModule,
     NotificationsModule,
+    AnalyticsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

@@ -12,13 +12,10 @@ export const QUEUE = {
 export type QueueName = (typeof QUEUE)[keyof typeof QUEUE];
 
 export const JOB = {
-  AUCTION_CLOSE: 'auction.close',
   AUCTION_CHECKOUT_EXPIRE: 'auction.checkout-expire',
   AUCTION_CLOSE_SWEEP: 'auction.close-sweep',
   PAYMENT_TIMEOUT_SWEEP: 'payment.timeout-sweep',
-  SELLER_ORDER_PROCESS: 'seller-order.process',
   PAYOUT_SETTLE: 'payout.settle',
-  SEARCH_REINDEX: 'search.reindex',
 } as const;
 export type JobName = (typeof JOB)[keyof typeof JOB];
 

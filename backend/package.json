@@ -41,6 +41,9 @@
     "db:reset": "prisma migrate reset --force",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "load:prepare": "tsx scripts/load-fixtures.ts prepare",
+    "load:verify": "tsx scripts/load-fixtures.ts verify",
+    "load:clean": "tsx scripts/load-fixtures.ts clean",
     "postinstall": "prisma generate"
   },
   "dependencies": {

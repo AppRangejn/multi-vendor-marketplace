@@ -159,6 +159,7 @@ export class RefundsService {
         reason,
         amount,
         commissionAmount,
+        commissionReversal: sellerOrder.commissionAmount - commissionAmount,
         items: lines.map((line) => ({
           itemId: line.item.id,
           productId: line.item.productId,

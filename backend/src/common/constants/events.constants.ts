@@ -53,7 +53,12 @@ export const EVENT_ROUTING: Readonly<
   'order.placed': [QUEUE.PAYMENTS, QUEUE.ANALYTICS],
   'payment.captured': [QUEUE.ORDERS, QUEUE.ANALYTICS],
   'payment.failed': [QUEUE.ORDERS, QUEUE.NOTIFICATIONS],
-  'seller_order.created': [QUEUE.ORDERS, QUEUE.BIDDING, QUEUE.NOTIFICATIONS],
+  'seller_order.created': [
+    QUEUE.ORDERS,
+    QUEUE.BIDDING,
+    QUEUE.NOTIFICATIONS,
+    QUEUE.ANALYTICS,
+  ],
   'seller_order.status_changed': [QUEUE.NOTIFICATIONS, QUEUE.ANALYTICS],
   'seller_order.refunded': [
     QUEUE.PAYMENTS,

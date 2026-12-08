@@ -5,6 +5,7 @@ import {
   DOMAIN_EVENT,
   ERROR_CODE,
   MAX_STORED_AMOUNT,
+  ORDER_SOURCE,
 } from '#common/constants/index.js';
 import { BusinessRuleException } from '#common/exceptions/app.exception.js';
 import type { Product } from '#generated/prisma/client.js';
@@ -131,6 +132,9 @@ export class OrderPlacementService {
         customerId,
         totalAmount,
         currency: order.currency,
+        source: lines.some((line) => line.isAuctionWin)
+          ? ORDER_SOURCE.AUCTION
+          : ORDER_SOURCE.CART,
         sellerOrders: order.sellerOrders.map((so) => ({
           sellerOrderId: so.id,
           sellerId: so.sellerId,

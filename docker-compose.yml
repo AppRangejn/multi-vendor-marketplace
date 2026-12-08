@@ -136,6 +136,17 @@ services:
       worker:
         condition: service_healthy
 
+  k6:
+    image: grafana/k6:latest
+    profiles: [load]
+    environment:
+      BASE_URL: ${K6_BASE_URL:-http://api:3000}
+    volumes:
+      - ./load-tests:/scripts:ro
+      - ./load-tests/results:/results
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
 volumes:
   postgres-data:
   redis-data:
