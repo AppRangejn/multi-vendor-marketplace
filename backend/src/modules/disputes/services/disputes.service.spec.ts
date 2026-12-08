@@ -216,7 +216,10 @@ describe('DisputesService.resolve', () => {
       note: 'No evidence',
     });
     expect(refunds.refundLocked).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ resolution: 'REJECTED', refundAmount: 0 });
+    expect(result).toMatchObject({
+      resolution: 'REJECTED',
+      refundAmount: null,
+    });
   });
 
   it('refuses to resolve twice', async () => {

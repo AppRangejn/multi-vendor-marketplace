@@ -358,5 +358,16 @@ describe('Reviews & disputes (e2e)', () => {
       .expect((res) =>
         expect(res.body.code).toBe(ERROR_CODE.SELF_MODERATION_FORBIDDEN),
       );
+
+    const rejected = await http()
+      .post(`/api/v1/admin/disputes/${opened.body.id}/resolve`)
+      .set(admin.auth)
+      .send({ resolution: 'REJECTED', note: 'No evidence of damage' })
+      .expect(200);
+    expect(rejected.body).toMatchObject({
+      status: 'RESOLVED',
+      resolution: 'REJECTED',
+      refundAmount: null,
+    });
   });
 });

@@ -194,7 +194,7 @@ export class DisputesService {
         {
           status: DISPUTE_STATUS.RESOLVED,
           resolution: dto.resolution,
-          refundAmount,
+          refundAmount: refundAmount > 0 ? refundAmount : null,
           resolutionNote: dto.note,
           resolvedById: adminId,
           resolvedAt: new Date(),
