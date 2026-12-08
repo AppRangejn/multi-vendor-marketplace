@@ -26,6 +26,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AUTH, COOKIE, ERROR_CODE, THROTTLE } from '#common/constants/index.js';
 import { Public } from '#common/decorators/public.decorator.js';
+import { ThrottlePerEmail } from '#common/decorators/throttle-per-email.decorator.js';
 import { ApiErrorResponseDto } from '#common/dto/api-error-response.dto.js';
 import { UnauthorizedException } from '#common/exceptions/app.exception.js';
 import type { Env } from '#config/env.schema.js';
@@ -70,6 +71,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: THROTTLE.LOGIN })
+  @ThrottlePerEmail()
   @ApiOkResponse({ type: AuthResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiTooManyRequestsResponse({ type: ApiErrorResponseDto })

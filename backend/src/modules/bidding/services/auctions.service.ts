@@ -115,7 +115,11 @@ export class AuctionsService {
         throw new EntityNotFoundException('Auction');
       }
       const { auction, now } = locked;
-      if (!AUCTION_RELISTABLE_STATUSES.includes(auction.status)) {
+      const relistable =
+        AUCTION_RELISTABLE_STATUSES.includes(auction.status) ||
+        (auction.status === AUCTION_STATUS.SOLD &&
+          !(await this.auctions.hasOpenWinOrder(productId, tx)));
+      if (!relistable) {
         throw new ConflictStateException(
           ERROR_CODE.INVALID_STATUS_TRANSITION,
           `A ${auction.status} auction cannot be relisted`,

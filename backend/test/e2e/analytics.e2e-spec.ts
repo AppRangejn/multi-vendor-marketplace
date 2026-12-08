@@ -355,11 +355,13 @@ describe('Analytics read models & export (e2e)', () => {
     );
     const lines = csv.text.trim().split('\r\n');
     expect(lines[0]).toBe(
-      'sellerId,storeName,ordersCount,unitsSold,grossAmount,refundedAmount,netAmount,commissionAmount,sellerEarnings',
+      'section,periodFrom,periodTo,day,sellerId,storeName,productId,title,ordersCount,unitsSold,grossAmount,refundedAmount,netAmount,commissionAmount,sellerEarnings,platformRevenue,cartsCreated,ordersPlaced,ordersPaid,cartToOrderRate,paymentSuccessRate',
     );
-    expect(lines.find((line) => line.startsWith(alpha.id))).toBe(
-      `${alpha.id},${MARK} alpha,1,2,6000,3000,3000,${commission(3_000)},${3_000 - commission(3_000)}`,
+    expect(lines[1]).toMatch(/^summary,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2},/);
+    expect(lines.find((line) => line.startsWith(`seller,,,,${alpha.id}`))).toBe(
+      `seller,,,,${alpha.id},${MARK} alpha,,,1,2,6000,3000,3000,${commission(3_000)},${3_000 - commission(3_000)},,,,,,`,
     );
+    expect(lines.filter((line) => line.startsWith('daily,'))).toHaveLength(30);
 
     const json = await http()
       .get('/api/v1/admin/analytics/export')

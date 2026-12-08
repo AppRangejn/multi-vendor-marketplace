@@ -29,7 +29,7 @@ export type DomainEventType = (typeof DOMAIN_EVENT)[keyof typeof DOMAIN_EVENT];
 export const EVENT_ROUTING: Readonly<
   Record<DomainEventType, readonly QueueName[]>
 > = {
-  'seller.approved': [QUEUE.SEARCH_SYNC, QUEUE.NOTIFICATIONS],
+  'seller.approved': [QUEUE.NOTIFICATIONS],
   'seller.rejected': [QUEUE.NOTIFICATIONS],
   'category.changed': [QUEUE.SEARCH_SYNC, QUEUE.CACHE_INVALIDATION],
   'product.created': [QUEUE.SEARCH_SYNC, QUEUE.CACHE_INVALIDATION],
@@ -54,12 +54,12 @@ export const EVENT_ROUTING: Readonly<
   'payment.captured': [QUEUE.ORDERS, QUEUE.ANALYTICS],
   'payment.failed': [QUEUE.ORDERS, QUEUE.NOTIFICATIONS],
   'seller_order.created': [
-    QUEUE.ORDERS,
+    QUEUE.PAYMENTS,
     QUEUE.BIDDING,
     QUEUE.NOTIFICATIONS,
     QUEUE.ANALYTICS,
   ],
-  'seller_order.status_changed': [QUEUE.NOTIFICATIONS, QUEUE.ANALYTICS],
+  'seller_order.status_changed': [QUEUE.NOTIFICATIONS],
   'seller_order.refunded': [
     QUEUE.PAYMENTS,
     QUEUE.NOTIFICATIONS,
@@ -72,7 +72,7 @@ export const EVENT_ROUTING: Readonly<
   'auction.relisted': [QUEUE.SEARCH_SYNC, QUEUE.NOTIFICATIONS],
   'review.created': [QUEUE.PRODUCTS],
   'dispute.opened': [QUEUE.NOTIFICATIONS],
-  'dispute.resolved': [QUEUE.NOTIFICATIONS, QUEUE.ANALYTICS],
+  'dispute.resolved': [QUEUE.NOTIFICATIONS],
 };
 
 export const AGGREGATE = {

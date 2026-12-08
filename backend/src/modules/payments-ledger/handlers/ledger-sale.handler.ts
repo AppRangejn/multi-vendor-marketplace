@@ -12,7 +12,7 @@ type SellerOrderCreatedPayload = SaleRecord & Record<string, unknown>;
 @Injectable()
 export class LedgerSaleHandler implements DomainEventHandler<SellerOrderCreatedPayload> {
   readonly consumer = 'ledger.seller-order-sale';
-  readonly queue = QUEUE.ORDERS;
+  readonly queue = QUEUE.PAYMENTS;
   readonly events = [DOMAIN_EVENT.SELLER_ORDER_CREATED];
 
   constructor(

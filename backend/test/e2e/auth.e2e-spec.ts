@@ -158,6 +158,33 @@ describe('Auth, users & roles (e2e)', () => {
       expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
     });
 
+    it(`blocks one account after ${THROTTLE.LOGIN_PER_EMAIL.limit} attempts from any number of IPs`, async () => {
+      for (
+        let attempt = 0;
+        attempt < THROTTLE.LOGIN_PER_EMAIL.limit;
+        attempt++
+      ) {
+        await http()
+          .post('/api/v1/auth/login')
+          .set('X-Forwarded-For', `203.0.113.${attempt + 1}`)
+          .send({ email: emailFor('target'), password: 'WrongPassword1!' })
+          .expect(401);
+      }
+
+      const blocked = await http()
+        .post('/api/v1/auth/login')
+        .set('X-Forwarded-For', '203.0.113.200')
+        .send({ email: emailFor('TARGET'), password: 'WrongPassword1!' })
+        .expect(429);
+      expect(blocked.body.code).toBe(ERROR_CODE.RATE_LIMITED);
+
+      await http()
+        .post('/api/v1/auth/login')
+        .set('X-Forwarded-For', '203.0.113.201')
+        .send({ email: emailFor('someone-else'), password: 'WrongPassword1!' })
+        .expect(401);
+    });
+
     it('keeps the login limit separate from other routes', async () => {
       for (let attempt = 0; attempt <= THROTTLE.LOGIN.limit; attempt++) {
         await http()

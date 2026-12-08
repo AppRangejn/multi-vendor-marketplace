@@ -32,6 +32,14 @@ export class QueueWorkersService
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    const unconsumed = this.registry.unconsumedRoutes();
+    if (unconsumed.length > 0) {
+      throw new Error(
+        `Events are routed to queues without a consumer: ${unconsumed
+          .map(({ type, queue }) => `${type} -> ${queue}`)
+          .join(', ')}`,
+      );
+    }
     for (const job of this.registry.scheduledJobs()) {
       await this.queues
         .get(job.queue)

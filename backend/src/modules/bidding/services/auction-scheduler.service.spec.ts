@@ -44,6 +44,7 @@ function setup(due: AuctionWithProduct[]) {
       Promise.resolve({ ...due[0], ...data }),
     ),
     hasOpenWinOrder: vi.fn().mockResolvedValue(false),
+    databaseNow: vi.fn().mockResolvedValue(now),
   };
   const outbox = { append: vi.fn() };
   const productEvents = { stockChanged: vi.fn() };
@@ -79,6 +80,13 @@ describe('AuctionSchedulerService', () => {
       payload: { winnerId: 'winner', amount: 2_500 },
     });
     expect(cache.invalidateProducts).toHaveBeenCalledWith(['lot-1']);
+  });
+
+  it('uses the database clock when no time is given', async () => {
+    const { service, auctions } = setup([lot()]);
+    await service.closeDue();
+    expect(auctions.databaseNow).toHaveBeenCalled();
+    expect(auctions.lockDue.mock.calls[0][2]).toBe(now);
   });
 
   it('marks auctions without bids as unsold', async () => {

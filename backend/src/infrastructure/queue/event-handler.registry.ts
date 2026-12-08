@@ -54,6 +54,16 @@ export class EventHandlerRegistry {
     return this.jobs.find((job) => job.queue === queue && job.name === name);
   }
 
+  unconsumedRoutes(): { type: DomainEventType; queue: QueueName }[] {
+    return (
+      Object.entries(EVENT_ROUTING) as [DomainEventType, readonly QueueName[]][]
+    ).flatMap(([type, queues]) =>
+      queues
+        .filter((queue) => this.handlersFor(queue, type).length === 0)
+        .map((queue) => ({ type, queue })),
+    );
+  }
+
   handlersFor(queue: QueueName, type: DomainEventType): DomainEventHandler[] {
     return (this.handlers.get(queue) ?? []).filter((handler) =>
       handler.events.includes(type),

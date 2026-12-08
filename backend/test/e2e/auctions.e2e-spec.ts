@@ -46,6 +46,7 @@ interface OrderBody {
   id: string;
   totalAmount: number;
   sellerOrders: {
+    id: string;
     items: { productId: string; unitPrice: number; isAuctionWin: boolean }[];
   }[];
 }
@@ -148,7 +149,7 @@ describe('Auctions & bidding (e2e)', () => {
 
   const closeLot = async (id: string) => {
     await endBidding(id);
-    await scheduler.closeDue(new Date());
+    await scheduler.closeDue();
     return auctionOf(id);
   };
 
@@ -292,7 +293,7 @@ describe('Auctions & bidding (e2e)', () => {
       .expect(409)
       .expect((res) => expect(res.body.code).toBe(ERROR_CODE.AUCTION_ENDED));
 
-    await scheduler.closeDue(new Date());
+    await scheduler.closeDue();
     const won = await auctionOf(id);
     expect(won).toMatchObject({
       status: 'AWAITING_CHECKOUT',
@@ -331,6 +332,29 @@ describe('Auctions & bidding (e2e)', () => {
       expect(sold.product.stock).toBe(0);
     }, WAIT);
     await checkout(bidders[7], id).expect(403);
+
+    const relist = () =>
+      http()
+        .post(`/api/v1/seller/auctions/${id}/relist`)
+        .set(seller.auth)
+        .send({ endsAt: inMinutes(30) });
+    await relist()
+      .expect(409)
+      .expect((res) =>
+        expect(res.body.code).toBe(ERROR_CODE.INVALID_STATUS_TRANSITION),
+      );
+
+    await http()
+      .post(`/api/v1/seller/orders/${order.sellerOrders[0].id}/cancel`)
+      .set(seller.auth)
+      .send({ reason: 'Lot was damaged in storage' })
+      .expect(200);
+    const relisted = await relist().expect(200);
+    expect(relisted.body).toMatchObject({ status: 'ACTIVE', round: 2 });
+    const product = await prisma.product.findUniqueOrThrow({
+      where: { id },
+    });
+    expect(product.stock).toBe(1);
   });
 
   it('relists the lot into a new round when the winner misses the checkout window', async () => {
@@ -349,7 +373,7 @@ describe('Auctions & bidding (e2e)', () => {
       .expect(409)
       .expect((res) => expect(res.body.code).toBe(ERROR_CODE.AUCTION_ENDED));
 
-    await scheduler.expireCheckouts(new Date());
+    await scheduler.expireCheckouts();
     const relisted = await auctionOf(id);
     expect(relisted).toMatchObject({
       status: 'ACTIVE',

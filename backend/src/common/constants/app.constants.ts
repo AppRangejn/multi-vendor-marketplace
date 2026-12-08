@@ -18,6 +18,7 @@ export const METADATA_KEY = {
   IS_PUBLIC: 'app:is-public',
   ROLES: 'app:roles',
   IDEMPOTENT: 'app:idempotent',
+  THROTTLE_PER_EMAIL: 'app:throttle-per-email',
 } as const;
 
 export const NODE_ENV = {

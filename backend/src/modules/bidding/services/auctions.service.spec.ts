@@ -153,4 +153,24 @@ describe('AuctionsService.relist', () => {
       }),
     ).rejects.toMatchObject({ code: ERROR_CODE.INVALID_STATUS_TRANSITION });
   });
+
+  it('relists a sold lot once its winning order was cancelled or refunded', async () => {
+    const { service, auctions } = setup(lot({ status: 'SOLD' }));
+    const result = await service.relist('seller', 'lot-1', {
+      endsAt: '2026-06-02T12:00:00Z',
+    });
+    expect(auctions.hasOpenWinOrder).toHaveBeenCalledWith(
+      'lot-1',
+      expect.anything(),
+    );
+    expect(result.status).toBe('ACTIVE');
+  });
+
+  it('keeps a sold lot locked while its winning order is still open', async () => {
+    const { service, auctions } = setup(lot({ status: 'SOLD' }));
+    auctions.hasOpenWinOrder.mockResolvedValue(true);
+    await expect(
+      service.relist('seller', 'lot-1', { endsAt: '2026-06-02T12:00:00Z' }),
+    ).rejects.toMatchObject({ code: ERROR_CODE.INVALID_STATUS_TRANSITION });
+  });
 });

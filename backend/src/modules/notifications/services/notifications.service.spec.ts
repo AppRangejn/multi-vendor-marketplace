@@ -261,4 +261,18 @@ describe('NotificationsService', () => {
       refundAmount: 1_000,
     });
   });
+
+  it('tells an approved seller to refresh the session for the new role', async () => {
+    const { service } = setup();
+    const [push] = await service.pushesFor(
+      event(DOMAIN_EVENT.SELLER_APPROVED, AGGREGATE.SELLER, {
+        sellerId: 'seller',
+      }),
+    );
+    expect(push.rooms).toEqual(['user:seller']);
+    expect(push.message.data).toEqual({
+      kind: NOTIFICATION_KIND.SELLER_APPROVED,
+      rolesChanged: true,
+    });
+  });
 });

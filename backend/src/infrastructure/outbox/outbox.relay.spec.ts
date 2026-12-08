@@ -48,7 +48,7 @@ function setup(rows: ReturnType<typeof row>[]) {
 describe('OutboxRelay', () => {
   it('publishes each event to every routed queue and marks it published', async () => {
     const { relay, tx, bus } = setup([
-      row('e1', DOMAIN_EVENT.SELLER_APPROVED),
+      row('e1', DOMAIN_EVENT.CATEGORY_CHANGED),
       row('e2'),
     ]);
 
@@ -61,11 +61,11 @@ describe('OutboxRelay', () => {
       bus.publish.mock.calls.map(([queue, event]) => [queue, event.id]),
     ).toEqual([
       [QUEUE.SEARCH_SYNC, 'e1'],
-      [QUEUE.NOTIFICATIONS, 'e1'],
+      [QUEUE.CACHE_INVALIDATION, 'e1'],
       [QUEUE.NOTIFICATIONS, 'e2'],
     ]);
     expect(bus.publish.mock.calls[0][1]).toMatchObject({
-      type: DOMAIN_EVENT.SELLER_APPROVED,
+      type: DOMAIN_EVENT.CATEGORY_CHANGED,
       aggregateType: 'seller',
       aggregateVersion: 2,
       correlationId: 'corr-1',

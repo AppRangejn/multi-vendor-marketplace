@@ -82,7 +82,8 @@ export class AdminAnalyticsController {
   @ApiProduces(EXPORT_CONTENT_TYPE.csv, EXPORT_CONTENT_TYPE.json)
   @ApiOkResponse({
     type: AnalyticsReportDto,
-    description: 'JSON report, or per-seller CSV rows',
+    description:
+      'Full report as JSON, or as one CSV table with a section column',
   })
   async export(
     @Query() query: ExportQueryDto,

@@ -29,8 +29,9 @@ export class AuctionSchedulerService {
     private readonly cache: CacheService,
   ) {}
 
-  async closeDue(now = new Date()): Promise<string[]> {
+  async closeDue(at?: Date): Promise<string[]> {
     const closed = await this.prisma.$transaction(async (tx) => {
+      const now = at ?? (await this.auctions.databaseNow(tx));
       const due = await this.auctions.lockDue(
         AUCTION_STATUS.ACTIVE,
         'ends_at',
@@ -46,8 +47,9 @@ export class AuctionSchedulerService {
     return closed;
   }
 
-  async expireCheckouts(now = new Date()): Promise<string[]> {
+  async expireCheckouts(at?: Date): Promise<string[]> {
     const expired = await this.prisma.$transaction(async (tx) => {
+      const now = at ?? (await this.auctions.databaseNow(tx));
       const due = await this.auctions.lockDue(
         AUCTION_STATUS.AWAITING_CHECKOUT,
         'checkout_deadline',

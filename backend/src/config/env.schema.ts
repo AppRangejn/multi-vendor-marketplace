@@ -36,6 +36,7 @@ const envObjectSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3000),
   WORKER_METRICS_PORT: z.coerce.number().int().positive().default(3001),
   CORS_ORIGINS: csv,
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   FRONTEND_URL: z.url(),
   SWAGGER_ENABLED: strictBool().optional(),
   LOG_LEVEL: z

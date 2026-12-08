@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ThrottlerModule } from '@nestjs/throttler';
 import type { Redis } from 'ioredis';
 import { DI_TOKEN, THROTTLE } from '#common/constants/index.js';
+import { emailTracker, skipUnlessPerEmail } from './email-tracker.js';
 import { RedisThrottlerStorage } from './redis-throttler.storage.js';
 
 @Module({
@@ -14,6 +15,13 @@ import { RedisThrottlerStorage } from './redis-throttler.storage.js';
             name: THROTTLE.DEFAULT.name,
             ttl: THROTTLE.DEFAULT.ttl,
             limit: THROTTLE.DEFAULT.limit,
+          },
+          {
+            name: THROTTLE.LOGIN_PER_EMAIL.name,
+            ttl: THROTTLE.LOGIN_PER_EMAIL.ttl,
+            limit: THROTTLE.LOGIN_PER_EMAIL.limit,
+            getTracker: emailTracker,
+            skipIf: skipUnlessPerEmail,
           },
         ],
         storage: new RedisThrottlerStorage(redis),

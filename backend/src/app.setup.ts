@@ -2,6 +2,7 @@ import { type INestApplication, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import type { Application } from 'express';
 import helmet from 'helmet';
 import {
   API_DEFAULT_VERSION,
@@ -17,6 +18,13 @@ import { RedisIoAdapter } from '#infrastructure/realtime/redis-io.adapter.js';
 export function configureApp(app: INestApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
+  const proxyHops = config.get('TRUST_PROXY_HOPS', { infer: true });
+  if (proxyHops > 0) {
+    (app.getHttpAdapter().getInstance() as Application).set(
+      'trust proxy',
+      proxyHops,
+    );
+  }
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({

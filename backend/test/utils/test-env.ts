@@ -24,5 +24,6 @@ export function buildTestEnv(): Record<string, string> {
     GOOGLE_CLIENT_ID: 'e2e-google-client-id',
     GOOGLE_CLIENT_SECRET: 'e2e-google-client-secret',
     COOKIE_SECURE: 'false',
+    TRUST_PROXY_HOPS: '1',
   };
 }

@@ -44,6 +44,20 @@ describe('EventHandlerRegistry', () => {
     ).toThrow(/not routed/);
   });
 
+  it('lists routes that have no consumer', () => {
+    const registry = new EventHandlerRegistry();
+    registry.register(handler());
+    const unconsumed = registry.unconsumedRoutes();
+    expect(unconsumed).toContainEqual({
+      type: DOMAIN_EVENT.DISPUTE_OPENED,
+      queue: QUEUE.NOTIFICATIONS,
+    });
+    expect(unconsumed).not.toContainEqual({
+      type: DOMAIN_EVENT.SELLER_APPROVED,
+      queue: QUEUE.NOTIFICATIONS,
+    });
+  });
+
   it('refuses two handlers with the same consumer name', () => {
     const registry = new EventHandlerRegistry();
     registry.register(handler());

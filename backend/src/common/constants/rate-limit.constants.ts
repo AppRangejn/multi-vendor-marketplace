@@ -4,6 +4,7 @@ export const THROTTLE = {
   REGISTER: { name: 'register', ttl: 60_000, limit: 10 },
   BID: { name: 'bid', ttl: 10_000, limit: 20 },
   CHECKOUT: { name: 'checkout', ttl: 60_000, limit: 10 },
+  LOGIN_PER_EMAIL: { name: 'login-email', ttl: 15 * 60_000, limit: 10 },
 } as const;
 
 export const THROTTLE_KEY_PREFIX = 'throttle';

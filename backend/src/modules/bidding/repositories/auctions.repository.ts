@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   type AuctionStatus,
-  SELLER_ORDER_STATUS,
+  SELLER_ORDER_CLOSED_STATUSES,
 } from '#common/constants/index.js';
 import type { Auction, Prisma } from '#generated/prisma/client.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
@@ -49,6 +49,13 @@ export class AuctionsRepository {
     return { auction, now: row.now };
   }
 
+  async databaseNow(tx: PrismaTransactionClient): Promise<Date> {
+    const [row] = await tx.$queryRaw<
+      { now: Date }[]
+    >`SELECT clock_timestamp() AS now`;
+    return row.now;
+  }
+
   async lockDue(
     status: AuctionStatus,
     column: 'ends_at' | 'checkout_deadline',
@@ -94,7 +101,7 @@ export class AuctionsRepository {
       where: {
         productId,
         isAuctionWin: true,
-        sellerOrder: { status: { not: SELLER_ORDER_STATUS.CANCELLED } },
+        sellerOrder: { status: { notIn: [...SELLER_ORDER_CLOSED_STATUSES] } },
       },
     });
     return count > 0;

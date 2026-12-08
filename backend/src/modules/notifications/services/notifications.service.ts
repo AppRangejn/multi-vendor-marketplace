@@ -230,7 +230,11 @@ export class NotificationsService {
       }
 
       case DOMAIN_EVENT.SELLER_APPROVED:
-        return [notify(seller, NOTIFICATION_KIND.SELLER_APPROVED, {})];
+        return [
+          notify(seller, NOTIFICATION_KIND.SELLER_APPROVED, {
+            rolesChanged: true,
+          }),
+        ];
 
       case DOMAIN_EVENT.SELLER_REJECTED:
         return [

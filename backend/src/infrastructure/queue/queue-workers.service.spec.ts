@@ -41,6 +41,13 @@ async function setup() {
 const job = (data: DomainEvent) => ({ data }) as Job<DomainEvent>;
 
 describe('QueueWorkersService', () => {
+  it('refuses to start when a routed event has no consumer', async () => {
+    const { service } = await setup();
+    await expect(service.onApplicationBootstrap()).rejects.toThrow(
+      /without a consumer/,
+    );
+  });
+
   it('runs matching handlers with the event correlation id in context', async () => {
     const { service, registry, cls, stopTimer } = await setup();
     const seen: unknown[] = [];
