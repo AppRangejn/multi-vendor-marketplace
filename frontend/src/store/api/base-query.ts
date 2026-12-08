@@ -1,4 +1,5 @@
 import {
+  type BaseQueryApi,
   type BaseQueryFn,
   type FetchArgs,
   fetchBaseQuery,
@@ -13,6 +14,8 @@ import {
 } from '../slices/auth.slice';
 
 const HTTP_UNAUTHORIZED = 401;
+
+type ExtraOptions = Parameters<ReturnType<typeof fetchBaseQuery>>[2];
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: new URL(API_BASE_URL, window.location.origin).toString(),
@@ -29,7 +32,30 @@ const rawBaseQuery = fetchBaseQuery({
 const isRefreshRequest = (args: string | FetchArgs) =>
   (typeof args === 'string' ? args : args.url) === API_PATH.AUTH_REFRESH;
 
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<AuthResponse | null> | null = null;
+
+export const refreshSession = (
+  api: BaseQueryApi,
+  extraOptions: ExtraOptions = {},
+): Promise<AuthResponse | null> => {
+  refreshing ??= (async () => {
+    const result = await rawBaseQuery(
+      { url: API_PATH.AUTH_REFRESH, method: 'POST' },
+      api,
+      extraOptions,
+    );
+    if (result.data) {
+      const session = result.data as AuthResponse;
+      api.dispatch(sessionStarted(session));
+      return session;
+    }
+    api.dispatch(sessionEnded());
+    return null;
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+};
 
 export const baseQueryWithReauth: BaseQueryFn<
   string | FetchArgs,
@@ -37,27 +63,11 @@ export const baseQueryWithReauth: BaseQueryFn<
   FetchBaseQueryError
 > = async (args, api, extraOptions) => {
   if (refreshing) await refreshing;
-  let result = await rawBaseQuery(args, api, extraOptions);
+  const result = await rawBaseQuery(args, api, extraOptions);
   if (result.error?.status !== HTTP_UNAUTHORIZED || isRefreshRequest(args)) {
     return result;
   }
-
-  refreshing ??= (async () => {
-    const refreshed = await rawBaseQuery(
-      { url: API_PATH.AUTH_REFRESH, method: 'POST' },
-      api,
-      extraOptions,
-    );
-    if (refreshed.data) {
-      api.dispatch(sessionStarted(refreshed.data as AuthResponse));
-      return true;
-    }
-    api.dispatch(sessionEnded());
-    return false;
-  })().finally(() => {
-    refreshing = null;
-  });
-
-  if (await refreshing) result = await rawBaseQuery(args, api, extraOptions);
-  return result;
+  return (await refreshSession(api, extraOptions))
+    ? rawBaseQuery(args, api, extraOptions)
+    : result;
 };

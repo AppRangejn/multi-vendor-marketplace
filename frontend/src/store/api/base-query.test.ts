@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppStore } from '@/store';
 import { authResponse } from '@/test/fixtures';
+import { json, mockServer } from '@/test/server';
 import { AUTH_STATUS, sessionStarted } from '../slices/auth.slice';
 import { baseApi } from './base.api';
 
@@ -11,24 +12,6 @@ const probeApi = baseApi.injectEndpoints({
     }),
   }),
 });
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-
-function mockServer(handler: (request: Request) => Response) {
-  const calls: Request[] = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((request: Request) => {
-      calls.push(request);
-      return Promise.resolve(handler(request));
-    }),
-  );
-  return calls;
-}
 
 const loggedInStore = (token = 'expired') => {
   const store = createAppStore();

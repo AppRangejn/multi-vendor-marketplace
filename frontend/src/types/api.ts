@@ -18,3 +18,8 @@ export interface Paginated<T> {
   items: T[];
   meta: PaginationMeta;
 }
+
+export interface ValidationErrorDetail {
+  field: string;
+  errors: string[];
+}
