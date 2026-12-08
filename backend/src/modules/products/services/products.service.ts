@@ -109,6 +109,12 @@ export class ProductsService {
           );
         }
         this.assertFieldsMatchType(current.type, dto);
+        if (current.auction && current.auction.bidsCount > 0) {
+          throw new ConflictStateException(
+            ERROR_CODE.AUCTION_LOCKED,
+            'A lot cannot be edited once it has bids',
+          );
+        }
         if (dto.categoryId && dto.categoryId !== current.categoryId) {
           await this.assertCategory(dto.categoryId, tx);
         }

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AUCTION_STATUS,
   PRODUCT_STATUS,
   type ProductStatus,
   SEARCH_SORT,
@@ -78,6 +79,16 @@ export function fallbackWhere(
 @Injectable()
 export class ProductsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  async activateScheduledAuction(
+    productId: string,
+    tx: PrismaTransactionClient,
+  ): Promise<void> {
+    await tx.auction.updateMany({
+      where: { productId, status: AUCTION_STATUS.SCHEDULED },
+      data: { status: AUCTION_STATUS.ACTIVE, version: { increment: 1 } },
+    });
+  }
 
   findById(
     id: string,

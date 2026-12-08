@@ -78,6 +78,9 @@ export class ProductModerationService {
           'Product changed while it was being moderated, reload and retry',
         );
       }
+      if (to === PRODUCT_STATUS.ACTIVE && current.auction) {
+        await this.products.activateScheduledAuction(id, tx);
+      }
       const product = (await this.products.findById(id, tx))!;
       await this.events.changed(
         tx,

@@ -10,6 +10,7 @@ import { AppThrottlerGuard } from '#infrastructure/rate-limit/app-throttler.guar
 import { RateLimitModule } from '#infrastructure/rate-limit/rate-limit.module.js';
 import { AuthModule } from '#modules/auth/auth.module.js';
 import { JwtAuthGuard } from '#modules/auth/guards/jwt-auth.guard.js';
+import { BiddingModule } from '#modules/bidding/bidding.module.js';
 import { CartModule } from '#modules/cart/cart.module.js';
 import { CategoriesModule } from '#modules/categories/categories.module.js';
 import { OrdersModule } from '#modules/orders/orders.module.js';
@@ -32,6 +33,7 @@ import { UsersModule } from '#modules/users/users.module.js';
     SearchSyncModule,
     CartModule,
     OrdersModule,
+    BiddingModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

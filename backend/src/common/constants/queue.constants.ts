@@ -25,6 +25,8 @@ export type JobName = (typeof JOB)[keyof typeof JOB];
 export const JOB_QUEUE: Readonly<Partial<Record<JobName, QueueName>>> = {
   [JOB.PAYMENT_TIMEOUT_SWEEP]: QUEUE.PAYMENTS,
   [JOB.PAYOUT_SETTLE]: QUEUE.PAYMENTS,
+  [JOB.AUCTION_CLOSE_SWEEP]: QUEUE.BIDDING,
+  [JOB.AUCTION_CHECKOUT_EXPIRE]: QUEUE.BIDDING,
 };
 
 export const JOB_DEFAULTS = {
