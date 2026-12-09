@@ -123,6 +123,42 @@ describe('CartPage', () => {
     expect(screen.getByText(/Світло, Меблі/)).toBeInTheDocument();
   });
 
+  it('retries a busy checkout with the same idempotency key', async () => {
+    const posted: Request[] = [];
+    serve(
+      () => cart(),
+      (request) => {
+        posted.push(request);
+        return posted.length === 1
+          ? json(503, {
+              statusCode: 503,
+              code: 'SERVICE_UNAVAILABLE',
+              message: 'busy',
+            })
+          : json(201, order());
+      },
+    );
+    renderCart();
+    const user = userEvent.setup();
+    const submit = await screen.findByRole('button', {
+      name: 'Оформити замовлення',
+    });
+
+    await user.click(submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      ERROR_MESSAGES.SERVICE_UNAVAILABLE,
+    );
+    await user.click(submit);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Замовлення оформлено' }),
+    ).toBeInTheDocument();
+    expect(posted).toHaveLength(2);
+    expect(posted[1].headers.get('Idempotency-Key')).toBe(
+      posted[0].headers.get('Idempotency-Key'),
+    );
+  });
+
   it('refreshes the cart when prices changed', async () => {
     let current = cart();
     const calls = serve(

@@ -6,7 +6,10 @@ export const HEADER = {
   CACHE_CONTROL: 'Cache-Control',
   CONTENT_TYPE: 'Content-Type',
   CONTENT_DISPOSITION: 'Content-Disposition',
+  RETRY_AFTER: 'Retry-After',
 } as const;
+
+export const RETRY_AFTER_SECONDS = 1;
 
 export const CACHE_CONTROL_NO_STORE = 'no-store';
 

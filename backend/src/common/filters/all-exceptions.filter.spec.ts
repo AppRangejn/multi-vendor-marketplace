@@ -6,7 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { ClsService } from 'nestjs-cls';
-import { ERROR_CODE } from '#common/constants/index.js';
+import {
+  ERROR_CODE,
+  HEADER,
+  RETRY_AFTER_SECONDS,
+} from '#common/constants/index.js';
 import {
   BusinessRuleException,
   EntityNotFoundException,
@@ -20,7 +24,8 @@ function setup() {
   const json = vi.fn();
   const status = vi.fn().mockReturnValue({ json });
   const inc = vi.fn();
-  const response = { status, headersSent: false };
+  const setHeader = vi.fn();
+  const response = { status, setHeader, headersSent: false };
   const request = { url: '/api/v1/x', originalUrl: '/api/v1/x', method: 'GET' };
   const host = {
     getType: () => 'http',
@@ -40,6 +45,7 @@ function setup() {
     status,
     json,
     inc,
+    setHeader,
   };
 }
 
@@ -126,7 +132,7 @@ describe('AllExceptionsFilter', () => {
 
   it('treats unmapped Prisma errors as internal', () => {
     const { filter } = setup();
-    expect(filter.map(prismaError('P1001'))).toMatchObject({
+    expect(filter.map(prismaError('P2010'))).toMatchObject({
       statusCode: 500,
       code: ERROR_CODE.INTERNAL,
     });
@@ -144,5 +150,52 @@ describe('AllExceptionsFilter', () => {
 
     filter.catch(new Error('boom'), host);
     expect(logError).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['an expired transaction', prismaError('P2028')],
+    ['an unreachable database', prismaError('ECONNREFUSED')],
+    [
+      'a refused connection inside a transaction',
+      new AggregateError([
+        Object.assign(new Error('connect ECONNREFUSED'), {
+          code: 'ECONNREFUSED',
+        }),
+      ]),
+    ],
+    [
+      'an exhausted connection pool',
+      new Error('timeout exceeded when trying to connect'),
+    ],
+  ])('asks the client to retry on %s', (_case, exception) => {
+    const { filter, host, status, setHeader, inc } = setup();
+    const logError = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const logWarn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    logError.mockClear();
+    logWarn.mockClear();
+
+    filter.catch(exception, host);
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(setHeader).toHaveBeenCalledWith(
+      HEADER.RETRY_AFTER,
+      String(RETRY_AFTER_SECONDS),
+    );
+    expect(inc).toHaveBeenCalledWith({
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: ERROR_CODE.SERVICE_UNAVAILABLE,
+    });
+    expect(logWarn).toHaveBeenCalledTimes(1);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('does not set Retry-After on other errors', () => {
+    const { filter, host, setHeader } = setup();
+    filter.catch(new NotFoundException(), host);
+    expect(setHeader).not.toHaveBeenCalled();
   });
 });

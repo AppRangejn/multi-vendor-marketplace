@@ -45,6 +45,11 @@ const envObjectSchema = z.object({
   LOG_PRETTY: bool,
   DATABASE_URL: z.url(),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+  DATABASE_CONNECT_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(5_000),
   REDIS_URL: z.url(),
   MEILI_URL: z.url(),
   MEILI_MASTER_KEY: z.string().min(16),

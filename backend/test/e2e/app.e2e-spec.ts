@@ -1,9 +1,14 @@
 import { Controller, Get, type INestApplication, Query } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { ERROR_CODE, HEADER } from '../../src/common/constants/index.js';
+import {
+  ERROR_CODE,
+  HEADER,
+  RETRY_AFTER_SECONDS,
+} from '../../src/common/constants/index.js';
 import { Public } from '../../src/common/decorators/public.decorator.js';
 import { PaginationQueryDto } from '../../src/common/dto/pagination-query.dto.js';
+import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
 import { createTestApp } from '../utils/create-test-app.js';
 
 @Public()
@@ -14,9 +19,22 @@ class ProbeController {
     return query;
   }
 
+  constructor(private readonly prisma: PrismaService) {}
+
   @Get('boom')
   boom() {
     throw new Error('secret internals');
+  }
+
+  @Get('slow-transaction')
+  async slowTransaction() {
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT pg_sleep(0.2)::text`;
+        await tx.$queryRaw`SELECT 1`;
+      },
+      { timeout: 50 },
+    );
   }
 }
 
@@ -99,5 +117,16 @@ describe('App foundation (e2e)', () => {
       message: 'Internal server error',
     });
     expect(JSON.stringify(res.body)).not.toContain('secret');
+  });
+
+  it('asks the client to retry when a transaction runs out of time', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/probe/slow-transaction')
+      .expect(503);
+    expect(res.headers['retry-after']).toBe(String(RETRY_AFTER_SECONDS));
+    expect(res.body).toMatchObject({
+      statusCode: 503,
+      code: ERROR_CODE.SERVICE_UNAVAILABLE,
+    });
   });
 });
