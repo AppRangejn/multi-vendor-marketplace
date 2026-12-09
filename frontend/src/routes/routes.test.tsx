@@ -9,6 +9,12 @@ import { json, mockServer } from '@/test/server';
 import { authState } from '@/test/session';
 import { routes } from './index';
 
+vi.mock('@/pages/admin/AdminSellersPage', () => ({
+  AdminSellersPage: () => {
+    throw new Error('render failed');
+  },
+}));
+
 const visit = (path: string, roles: Role[]) => {
   const store = createAppStore(authState(AUTH_STATUS.AUTHENTICATED, roles));
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -43,5 +49,15 @@ describe('routes', () => {
     await vi.waitFor(() =>
       expect(router.state.location.pathname).toBe('/seller/apply'),
     );
+  });
+
+  it('keeps the header when a page crashes', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockServer(() => json(200, {}));
+    visit('/admin/sellers', [ROLE.ADMIN]);
+    expect(
+      await screen.findByRole('heading', { name: 'Щось пішло не так' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Marketplace')).toBeInTheDocument();
   });
 });

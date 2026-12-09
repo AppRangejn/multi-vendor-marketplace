@@ -5,8 +5,14 @@ import {
   fetchBaseQuery,
   type FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
-import { API_BASE_URL, API_HEADER, API_PATH } from '@/constants/api';
+import {
+  API_BASE_URL,
+  API_HEADER,
+  API_PATH,
+  AUTH_REFRESH_LOCK,
+} from '@/constants/api';
 import type { AuthResponse } from '@/types/auth';
+import { withCrossTabLock } from '@/utils/cross-tab-lock';
 import {
   AUTH_STATUS,
   type AuthState,
@@ -48,10 +54,12 @@ export const refreshSession = (
   extraOptions: ExtraOptions = {},
 ): Promise<AuthResponse | null> => {
   refreshing ??= (async () => {
-    const result = await rawBaseQuery(
-      { url: API_PATH.AUTH_REFRESH, method: 'POST' },
-      api,
-      extraOptions,
+    const result = await withCrossTabLock(AUTH_REFRESH_LOCK, async () =>
+      rawBaseQuery(
+        { url: API_PATH.AUTH_REFRESH, method: 'POST' },
+        api,
+        extraOptions,
+      ),
     );
     if (result.data) {
       const session = result.data as AuthResponse;

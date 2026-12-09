@@ -7,6 +7,8 @@ export const API_PATH = {
   AUTH_LOGOUT: '/auth/logout',
 } as const;
 
+export const AUTH_REFRESH_LOCK = 'marketplace:auth-refresh';
+
 export const API_HEADER = {
   AUTHORIZATION: 'Authorization',
   IDEMPOTENCY_KEY: 'Idempotency-Key',

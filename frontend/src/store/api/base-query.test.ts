@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AUTH_REFRESH_LOCK } from '@/constants/api';
 import { createAppStore } from '@/store';
 import { authResponse } from '@/test/fixtures';
 import { json, mockServer } from '@/test/server';
@@ -119,5 +120,44 @@ describe('baseQueryWithReauth', () => {
 
     expect(result.error).toMatchObject({ status: 401 });
     expect(calls).toHaveLength(1);
+  });
+
+  it('waits for another tab to finish refreshing before refreshing itself', async () => {
+    let releaseOtherTab: () => void = () => undefined;
+    const otherTab = new Promise<void>((resolve) => {
+      releaseOtherTab = resolve;
+    });
+    const lockNames: string[] = [];
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      locks: {
+        request: async (name: string, task: () => Promise<unknown>) => {
+          lockNames.push(name);
+          await otherTab;
+          return task();
+        },
+      },
+    });
+    const calls = mockServer((request) =>
+      request.url.endsWith('/auth/refresh')
+        ? json(200, authResponse('rotated-by-this-tab'))
+        : request.headers.get('Authorization') === 'Bearer rotated-by-this-tab'
+          ? json(200, { ok: true })
+          : json(401, { code: 'ACCESS_TOKEN_INVALID' }),
+    );
+    const store = loggedInStore();
+
+    const pending = probe(store, 'a');
+    await vi.waitFor(() => expect(lockNames).toEqual([AUTH_REFRESH_LOCK]));
+    expect(calls.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(
+      0,
+    );
+
+    releaseOtherTab();
+
+    expect((await pending).data).toEqual({ ok: true });
+    expect(calls.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(
+      1,
+    );
   });
 });
