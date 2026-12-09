@@ -13,6 +13,9 @@ describe('return-to', () => {
     expect(safeReturnTo('/seller?tab=1')).toBe('/seller?tab=1');
     expect(safeReturnTo('//evil.test')).toBe('/');
     expect(safeReturnTo('https://evil.test')).toBe('/');
+    expect(safeReturnTo('/\\evil.test')).toBe('/');
+    expect(safeReturnTo('/\tevil.test')).toBe('/');
+    expect(safeReturnTo('/\n/evil.test')).toBe('/');
     expect(safeReturnTo(undefined)).toBe('/');
   });
 

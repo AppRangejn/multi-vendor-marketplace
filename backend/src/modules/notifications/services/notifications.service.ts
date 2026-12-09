@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   AGGREGATE,
   DOMAIN_EVENT,
+  NOTIFICATION_AUDIENCE,
   NOTIFICATION_KIND,
   ORDER_STATUS,
   PRODUCT_STATUS,
@@ -261,12 +262,14 @@ export class NotificationsService {
           refundAmount: p.refundAmount,
         };
         return [
-          notify(
-            text(p, 'customerId'),
-            NOTIFICATION_KIND.DISPUTE_RESOLVED,
-            outcome,
-          ),
-          notify(seller, NOTIFICATION_KIND.DISPUTE_RESOLVED, outcome),
+          notify(text(p, 'customerId'), NOTIFICATION_KIND.DISPUTE_RESOLVED, {
+            ...outcome,
+            audience: NOTIFICATION_AUDIENCE.CUSTOMER,
+          }),
+          notify(seller, NOTIFICATION_KIND.DISPUTE_RESOLVED, {
+            ...outcome,
+            audience: NOTIFICATION_AUDIENCE.SELLER,
+          }),
         ];
       }
 

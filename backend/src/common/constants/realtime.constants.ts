@@ -50,3 +50,8 @@ export const NOTIFICATION_KIND = {
 } as const;
 export type NotificationKind =
   (typeof NOTIFICATION_KIND)[keyof typeof NOTIFICATION_KIND];
+
+export const NOTIFICATION_AUDIENCE = {
+  CUSTOMER: 'customer',
+  SELLER: 'seller',
+} as const;

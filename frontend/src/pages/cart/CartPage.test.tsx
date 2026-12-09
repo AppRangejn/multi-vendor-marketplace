@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
@@ -159,5 +159,63 @@ describe('CartPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Кошик порожній' }),
     ).toBeInTheDocument();
+  });
+
+  it('holds checkout until the cart changes are saved', async () => {
+    let release: (response: Response) => void = () => undefined;
+    mockServer((request) =>
+      request.method === 'PUT'
+        ? new Promise<Response>((resolve) => {
+            release = resolve;
+          })
+        : json(200, cart()),
+    );
+    renderCart();
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', {
+      name: 'Кількість: Лампа',
+    });
+    const checkout = screen.getByRole('button', {
+      name: 'Оформити замовлення',
+    });
+    expect(checkout).toBeEnabled();
+
+    await user.click(
+      within(group).getByRole('button', { name: 'Збільшити кількість' }),
+    );
+
+    expect(checkout).toBeDisabled();
+    const saved = cart();
+    findLine(saved, LAMP)!.quantity = 3;
+    recalculate(saved);
+    release(json(200, saved));
+    await waitFor(() => expect(checkout).toBeEnabled());
+  });
+
+  it('rolls back and explains when a change is rejected', async () => {
+    mockServer((request) =>
+      request.method === 'PUT'
+        ? json(409, {
+            statusCode: 409,
+            code: 'OUT_OF_STOCK',
+            message: 'Not enough stock',
+          })
+        : json(200, cart()),
+    );
+    renderCart();
+    const group = await screen.findByRole('group', {
+      name: 'Кількість: Лампа',
+    });
+
+    await userEvent
+      .setup()
+      .click(
+        within(group).getByRole('button', { name: 'Збільшити кількість' }),
+      );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      ERROR_MESSAGES.OUT_OF_STOCK!,
+    );
+    expect(within(group).getByText('2')).toBeInTheDocument();
   });
 });

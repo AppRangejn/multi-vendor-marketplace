@@ -8,12 +8,21 @@ import {
 import { API_BASE_URL, API_HEADER, API_PATH } from '@/constants/api';
 import type { AuthResponse } from '@/types/auth';
 import {
+  AUTH_STATUS,
   type AuthState,
   sessionEnded,
   sessionStarted,
 } from '../slices/auth.slice';
 
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+
+const SESSION_REJECTED = new Set<unknown>([HTTP_UNAUTHORIZED, HTTP_FORBIDDEN]);
+const WITHOUT_REAUTH = new Set<string>([
+  API_PATH.AUTH_LOGIN,
+  API_PATH.AUTH_REGISTER,
+  API_PATH.AUTH_REFRESH,
+]);
 
 type ExtraOptions = Parameters<ReturnType<typeof fetchBaseQuery>>[2];
 
@@ -29,8 +38,8 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
-const isRefreshRequest = (args: string | FetchArgs) =>
-  (typeof args === 'string' ? args : args.url) === API_PATH.AUTH_REFRESH;
+const skipsReauth = (args: string | FetchArgs) =>
+  WITHOUT_REAUTH.has(typeof args === 'string' ? args : args.url);
 
 let refreshing: Promise<AuthResponse | null> | null = null;
 
@@ -49,7 +58,13 @@ export const refreshSession = (
       api.dispatch(sessionStarted(session));
       return session;
     }
-    api.dispatch(sessionEnded());
+    const { auth } = api.getState() as { auth: AuthState };
+    if (
+      SESSION_REJECTED.has(result.error?.status) ||
+      auth.status === AUTH_STATUS.UNKNOWN
+    ) {
+      api.dispatch(sessionEnded());
+    }
     return null;
   })().finally(() => {
     refreshing = null;
@@ -64,7 +79,7 @@ export const baseQueryWithReauth: BaseQueryFn<
 > = async (args, api, extraOptions) => {
   if (refreshing) await refreshing;
   const result = await rawBaseQuery(args, api, extraOptions);
-  if (result.error?.status !== HTTP_UNAUTHORIZED || isRefreshRequest(args)) {
+  if (result.error?.status !== HTTP_UNAUTHORIZED || skipsReauth(args)) {
     return result;
   }
   return (await refreshSession(api, extraOptions))

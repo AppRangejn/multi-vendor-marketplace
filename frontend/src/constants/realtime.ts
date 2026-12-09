@@ -41,6 +41,11 @@ export const NOTIFICATION_KIND = {
 export type NotificationKind =
   (typeof NOTIFICATION_KIND)[keyof typeof NOTIFICATION_KIND];
 
+export const NOTIFICATION_AUDIENCE = {
+  CUSTOMER: 'customer',
+  SELLER: 'seller',
+} as const;
+
 export const WS_AUTH_ERROR_CODES: ReadonlySet<string> = new Set([
   'UNAUTHORIZED',
   'ACCESS_TOKEN_INVALID',

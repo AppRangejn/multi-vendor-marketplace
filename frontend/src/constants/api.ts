@@ -1,6 +1,8 @@
 export const API_BASE_URL = '/api/v1';
 
 export const API_PATH = {
+  AUTH_LOGIN: '/auth/login',
+  AUTH_REGISTER: '/auth/register',
   AUTH_REFRESH: '/auth/refresh',
   AUTH_LOGOUT: '/auth/logout',
 } as const;

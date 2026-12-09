@@ -24,14 +24,14 @@ const startSessionOnSuccess = async (
 export const authApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     login: build.mutation<AuthResponse, LoginValues>({
-      query: (body) => ({ url: '/auth/login', method: 'POST', body }),
+      query: (body) => ({ url: API_PATH.AUTH_LOGIN, method: 'POST', body }),
       onQueryStarted: startSessionOnSuccess,
     }),
     register: build.mutation<
       AuthResponse,
       Omit<RegisterValues, 'confirmPassword'>
     >({
-      query: (body) => ({ url: '/auth/register', method: 'POST', body }),
+      query: (body) => ({ url: API_PATH.AUTH_REGISTER, method: 'POST', body }),
       onQueryStarted: startSessionOnSuccess,
     }),
     restoreSession: build.mutation<AuthResponse, void>({

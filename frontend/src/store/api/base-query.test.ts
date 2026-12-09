@@ -3,6 +3,7 @@ import { createAppStore } from '@/store';
 import { authResponse } from '@/test/fixtures';
 import { json, mockServer } from '@/test/server';
 import { AUTH_STATUS, sessionStarted } from '../slices/auth.slice';
+import { authApi } from './auth.api';
 import { baseApi } from './base.api';
 
 const probeApi = baseApi.injectEndpoints({
@@ -18,6 +19,8 @@ const loggedInStore = (token = 'expired') => {
   store.dispatch(sessionStarted(authResponse(token)));
   return store;
 };
+
+const offline = () => Promise.reject(new TypeError('Failed to fetch'));
 
 const probe = (store: ReturnType<typeof createAppStore>, id: string) =>
   store.dispatch(probeApi.endpoints.probe.initiate(id));
@@ -69,5 +72,52 @@ describe('baseQueryWithReauth', () => {
       user: null,
       status: AUTH_STATUS.ANONYMOUS,
     });
+  });
+
+  it.each([
+    ['the network is down', offline],
+    ['the server fails', () => json(503, { code: 'SERVICE_UNAVAILABLE' })],
+  ])(
+    'keeps the session when the refresh fails because %s',
+    async (_, reply) => {
+      mockServer((request) =>
+        request.url.endsWith('/auth/refresh')
+          ? reply()
+          : json(401, { code: 'ACCESS_TOKEN_INVALID' }),
+      );
+      const store = loggedInStore('access-1');
+
+      const result = await probe(store, 'a');
+
+      expect(result.error).toMatchObject({ status: 401 });
+      expect(store.getState().auth).toMatchObject({
+        accessToken: 'access-1',
+        status: AUTH_STATUS.AUTHENTICATED,
+      });
+    },
+  );
+
+  it('falls back to a guest when the session cannot be restored on start', async () => {
+    mockServer(offline);
+    const store = createAppStore();
+
+    await store.dispatch(authApi.endpoints.restoreSession.initiate());
+
+    expect(store.getState().auth.status).toBe(AUTH_STATUS.ANONYMOUS);
+  });
+
+  it('does not refresh when the credentials are wrong', async () => {
+    const calls = mockServer(() => json(401, { code: 'INVALID_CREDENTIALS' }));
+    const store = createAppStore();
+
+    const result = await store.dispatch(
+      authApi.endpoints.login.initiate({
+        email: 'buyer@test.local',
+        password: 'wrong-password',
+      }),
+    );
+
+    expect(result.error).toMatchObject({ status: 401 });
+    expect(calls).toHaveLength(1);
   });
 });

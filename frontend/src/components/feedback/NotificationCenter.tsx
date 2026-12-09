@@ -8,8 +8,17 @@ import {
   NOTIFICATION_SEVERITY,
   NOTIFICATION_TEXT,
 } from '@/constants/notifications';
-import { NOTIFICATION_KIND, WS_SERVER_EVENT } from '@/constants/realtime';
-import { ROUTES, accountOrderPath, productPath } from '@/constants/routes';
+import {
+  NOTIFICATION_AUDIENCE,
+  NOTIFICATION_KIND,
+  WS_SERVER_EVENT,
+} from '@/constants/realtime';
+import {
+  ROUTES,
+  accountOrderPath,
+  productPath,
+  sellerOrderPath,
+} from '@/constants/routes';
 import { useRealtimeEvent } from '@/realtime/hooks';
 import type { NotificationData } from '@/types/realtime';
 
@@ -24,9 +33,13 @@ const PRODUCT_KINDS = new Set<string>([
   NOTIFICATION_KIND.AUCTION_CHECKOUT_EXPIRED,
 ]);
 
-const SELLER_KINDS = new Set<string>([NOTIFICATION_KIND.SELLER_APPROVED]);
-
-function linkOf({ kind, productId, orderId }: NotificationData): {
+function linkOf({
+  kind,
+  productId,
+  orderId,
+  sellerOrderId,
+  audience,
+}: NotificationData): {
   to: string;
   label: string;
 } {
@@ -35,8 +48,18 @@ function linkOf({ kind, productId, orderId }: NotificationData): {
   }
   if (kind === NOTIFICATION_KIND.DISPUTE_OPENED)
     return { to: ROUTES.SELLER_DISPUTES, label: 'До спорів' };
-  if (SELLER_KINDS.has(kind))
+  if (
+    kind === NOTIFICATION_KIND.DISPUTE_RESOLVED &&
+    audience === NOTIFICATION_AUDIENCE.SELLER
+  ) {
+    return typeof sellerOrderId === 'string'
+      ? { to: sellerOrderPath(sellerOrderId), label: 'До замовлення' }
+      : { to: ROUTES.SELLER_DISPUTES, label: 'До спорів' };
+  }
+  if (kind === NOTIFICATION_KIND.SELLER_APPROVED)
     return { to: ROUTES.SELLER, label: 'Кабінет продавця' };
+  if (kind === NOTIFICATION_KIND.SELLER_REJECTED)
+    return { to: ROUTES.SELLER_APPLY, label: 'До заявки' };
   if (typeof orderId === 'string') {
     return { to: accountOrderPath(orderId), label: 'До замовлення' };
   }

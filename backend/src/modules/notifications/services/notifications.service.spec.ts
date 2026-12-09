@@ -2,6 +2,7 @@ import {
   AGGREGATE,
   DOMAIN_EVENT,
   type DomainEventType,
+  NOTIFICATION_AUDIENCE,
   NOTIFICATION_KIND,
   WS_SERVER_EVENT,
 } from '#common/constants/index.js';
@@ -259,6 +260,10 @@ describe('NotificationsService', () => {
     expect(pushes[0].message.data).toMatchObject({
       kind: NOTIFICATION_KIND.DISPUTE_RESOLVED,
       refundAmount: 1_000,
+      audience: NOTIFICATION_AUDIENCE.CUSTOMER,
+    });
+    expect(pushes[1].message.data).toMatchObject({
+      audience: NOTIFICATION_AUDIENCE.SELLER,
     });
   });
 

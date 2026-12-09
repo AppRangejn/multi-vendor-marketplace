@@ -3,6 +3,7 @@ import type { Cart, CartLinePreview } from '@/types/cart';
 import type { Order } from '@/types/order';
 import { emptyCart, removeLine, setLineQuantity } from '@/utils/cart';
 import { baseApi } from './base.api';
+import { cartWrites } from './cart-writes';
 
 export interface SetCartItemArgs {
   productId: string;
@@ -14,8 +15,6 @@ export interface CheckoutArgs {
   expectedTotal: number;
   idempotencyKey: string;
 }
-
-let pendingCartWrites = 0;
 
 type CartPatch = (cart: Cart) => void;
 
@@ -31,14 +30,13 @@ const optimistic =
       queryFulfilled: Promise<{ data: Cart | void }>;
     },
   ) => {
-    pendingCartWrites += 1;
+    cartWrites.started();
     const undo = dispatch(
       cartApi.util.updateQueryData('getCart', undefined, patch(arg)),
     ) as { undo: () => void };
     try {
       const { data } = await queryFulfilled;
-      pendingCartWrites -= 1;
-      if (pendingCartWrites === 0) {
+      if (cartWrites.settled() === 0) {
         dispatch(
           cartApi.util.upsertQueryData(
             'getCart',
@@ -47,11 +45,12 @@ const optimistic =
           ),
         );
       }
-    } catch {
-      pendingCartWrites -= 1;
+    } catch (rejection) {
       undo.undo();
-      if (pendingCartWrites === 0)
-        dispatch(cartApi.util.invalidateTags([API_TAG.CART]));
+      const pending = cartWrites.settled(
+        (rejection as { error?: unknown }).error ?? rejection,
+      );
+      if (pending === 0) dispatch(cartApi.util.invalidateTags([API_TAG.CART]));
     }
   };
 

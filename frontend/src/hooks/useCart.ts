@@ -1,5 +1,7 @@
+import { useSyncExternalStore } from 'react';
 import { ROLE } from '@/constants/roles';
 import { useGetCartQuery } from '@/store/api/cart.api';
+import { type CartWritesState, cartWrites } from '@/store/api/cart-writes';
 import { useAuth } from './useAuth';
 
 export function useCanShop(): boolean {
@@ -10,4 +12,8 @@ export function useCanShop(): boolean {
 export function useCart() {
   const canShop = useCanShop();
   return { canShop, ...useGetCartQuery(undefined, { skip: !canShop }) };
+}
+
+export function useCartWrites(): CartWritesState {
+  return useSyncExternalStore(cartWrites.subscribe, cartWrites.snapshot);
 }

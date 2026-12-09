@@ -1,19 +1,29 @@
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useEffect } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { CartSellerGroup } from '@/components/cart/CartSellerGroup';
 import { CheckoutSummary } from '@/components/cart/CheckoutSummary';
 import { QueryError } from '@/components/feedback/QueryError';
 import { ROUTES } from '@/constants/routes';
-import { useCart } from '@/hooks/useCart';
+import { useCart, useCartWrites } from '@/hooks/useCart';
 import { useClearCartMutation } from '@/store/api/cart.api';
+import { cartWrites } from '@/store/api/cart-writes';
+import { errorMessage } from '@/utils/api-error';
 
 export function CartPage() {
   const { data: cart, error, refetch, isFetching } = useCart();
   const [clearCart] = useClearCartMutation();
+  const writes = useCartWrites();
+
+  useEffect(() => {
+    cartWrites.dismissFailure();
+    return cartWrites.dismissFailure;
+  }, []);
 
   if (error) return <QueryError error={error} onRetry={() => void refetch()} />;
   if (!cart) return <Skeleton variant="rounded" height={240} />;
@@ -50,6 +60,15 @@ export function CartPage() {
           Очистити
         </Button>
       </Stack>
+      {writes.failure !== null && (
+        <Alert
+          severity="error"
+          role="alert"
+          onClose={cartWrites.dismissFailure}
+        >
+          Не вдалося оновити кошик. {errorMessage(writes.failure)}
+        </Alert>
+      )}
       <Box
         sx={{
           display: 'grid',
@@ -62,7 +81,7 @@ export function CartPage() {
             <CartSellerGroup key={group.sellerId} group={group} />
           ))}
         </Stack>
-        <CheckoutSummary cart={cart} busy={isFetching} />
+        <CheckoutSummary cart={cart} busy={isFetching || writes.pending > 0} />
       </Box>
     </Stack>
   );
