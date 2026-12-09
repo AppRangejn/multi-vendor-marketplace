@@ -5,9 +5,12 @@ import type {
   CatalogQuery,
   CategoryNode,
   Product,
+  PublicSeller,
   Review,
 } from '@/types/catalog';
 import { baseApi } from './base.api';
+
+const SELLER_NAME_CACHE_SECONDS = 600;
 
 export interface ReviewsArgs {
   productId: string;
@@ -39,6 +42,10 @@ export const catalogApi = baseApi.injectEndpoints({
       query: () => '/categories',
       providesTags: [API_TAG.CATEGORIES],
     }),
+    getPublicSeller: build.query<PublicSeller, string>({
+      query: (sellerId) => `/sellers/${sellerId}`,
+      keepUnusedDataFor: SELLER_NAME_CACHE_SECONDS,
+    }),
     getReviews: build.query<Paginated<Review>, ReviewsArgs>({
       query: ({ productId, limit, offset }) => ({
         url: `/products/${productId}/reviews`,
@@ -57,4 +64,5 @@ export const {
   useGetSimilarProductsQuery,
   useGetCategoriesQuery,
   useGetReviewsQuery,
+  useGetPublicSellerQuery,
 } = catalogApi;

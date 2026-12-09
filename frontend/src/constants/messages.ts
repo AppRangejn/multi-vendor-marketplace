@@ -1,3 +1,5 @@
+import { ADMIN_LIMITS } from './validation';
+
 export const ERROR_CODE = {
   VALIDATION_FAILED: 'VALIDATION_FAILED',
   RATE_LIMITED: 'RATE_LIMITED',
@@ -40,7 +42,22 @@ export const ERROR_CODE = {
   CATEGORY_HAS_PRODUCTS: 'CATEGORY_HAS_PRODUCTS',
   CATEGORY_CYCLE: 'CATEGORY_CYCLE',
   CATEGORY_TOO_DEEP: 'CATEGORY_TOO_DEEP',
+  BAD_REQUEST: 'BAD_REQUEST',
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  ACCESS_TOKEN_INVALID: 'ACCESS_TOKEN_INVALID',
+  REFRESH_TOKEN_INVALID: 'REFRESH_TOKEN_INVALID',
+  REFRESH_TOKEN_REUSED: 'REFRESH_TOKEN_REUSED',
+  IDEMPOTENCY_KEY_REQUIRED: 'IDEMPOTENCY_KEY_REQUIRED',
+  INVALID_AUCTION_SCHEDULE: 'INVALID_AUCTION_SCHEDULE',
+  INVALID_PERIOD: 'INVALID_PERIOD',
+  REINDEX_IN_PROGRESS: 'REINDEX_IN_PROGRESS',
+  SUBSCRIPTION_LIMIT_EXCEEDED: 'SUBSCRIPTION_LIMIT_EXCEEDED',
+  SEARCH_UNAVAILABLE: 'SEARCH_UNAVAILABLE',
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+  INTERNAL: 'INTERNAL',
 } as const;
+
+const SESSION_EXPIRED_MESSAGE = 'Сесія завершилась. Увійдіть знову.';
 
 export const NETWORK_ERROR_MESSAGE =
   'Немає з’єднання з сервером. Перевірте мережу.';
@@ -105,10 +122,30 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'Максимальна вкладеність категорій — 3 рівні.',
   [ERROR_CODE.IDEMPOTENCY_KEY_REUSED]:
     'Запит уже обробляється. Спробуйте ще раз.',
+  [ERROR_CODE.BAD_REQUEST]:
+    'Некоректний запит. Оновіть сторінку та спробуйте ще раз.',
+  [ERROR_CODE.UNAUTHORIZED]: SESSION_EXPIRED_MESSAGE,
+  [ERROR_CODE.ACCESS_TOKEN_INVALID]: SESSION_EXPIRED_MESSAGE,
+  [ERROR_CODE.REFRESH_TOKEN_INVALID]: SESSION_EXPIRED_MESSAGE,
+  [ERROR_CODE.REFRESH_TOKEN_REUSED]: SESSION_EXPIRED_MESSAGE,
+  [ERROR_CODE.IDEMPOTENCY_KEY_REQUIRED]:
+    'Не вдалося безпечно надіслати запит. Оновіть сторінку та спробуйте ще раз.',
+  [ERROR_CODE.INVALID_AUCTION_SCHEDULE]:
+    'Некоректний розклад аукціону: перевірте дати старту й завершення.',
+  [ERROR_CODE.INVALID_PERIOD]: `Некоректний період. Оберіть від 1 до ${ADMIN_LIMITS.MAX_PERIOD_DAYS} днів.`,
+  [ERROR_CODE.REINDEX_IN_PROGRESS]: 'Переіндексація вже триває.',
+  [ERROR_CODE.SUBSCRIPTION_LIMIT_EXCEEDED]:
+    'Забагато відкритих живих оновлень. Закрийте зайві вкладки.',
+  [ERROR_CODE.SEARCH_UNAVAILABLE]:
+    'Пошук тимчасово недоступний. Спробуйте за хвилину.',
+  [ERROR_CODE.SERVICE_UNAVAILABLE]:
+    'Сервіс тимчасово недоступний. Спробуйте за хвилину.',
+  [ERROR_CODE.INTERNAL]: 'Помилка на сервері. Спробуйте ще раз пізніше.',
 };
 
 export const VALIDATION_MESSAGES = {
   REQUIRED: 'Обов’язкове поле',
+  INVALID: 'Некоректне значення',
   EMAIL: 'Некоректний email',
   tooShort: (min: number) => `Мінімум ${min} символів`,
   tooLong: (max: number) => `Максимум ${max} символів`,

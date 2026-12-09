@@ -28,6 +28,7 @@ import {
   useGetCategoriesQuery,
 } from '@/store/api/catalog.api';
 import { countActiveFilters, toCatalogQuery } from '@/utils/catalog-params';
+import { useSellerName } from '@/hooks/useSellerName';
 import { useCatalogParams } from './useCatalogParams';
 
 const FILTERS_WIDTH = 260;
@@ -53,10 +54,17 @@ export function CatalogPage() {
   const sort =
     filters.sort ?? (filters.q ? SEARCH_SORT.RELEVANCE : SEARCH_SORT.NEWEST);
   const activeFilters = countActiveFilters(filters);
-  const sellerName = filters.sellerId
-    ? data?.items.find((item) => item.seller.id === filters.sellerId)?.seller
-        .storeName
-    : undefined;
+  const sellerNames = useMemo(
+    () =>
+      Object.fromEntries(
+        (data?.items ?? []).map(({ seller }) => [seller.id, seller.storeName]),
+      ),
+    [data],
+  );
+  const sellerName = useSellerName(
+    filters.sellerId,
+    filters.sellerId ? sellerNames[filters.sellerId] : undefined,
+  );
 
   const search = useCallback(
     (q: string | undefined) =>
@@ -69,6 +77,7 @@ export function CatalogPage() {
       filters={filters}
       categories={categories.data ?? []}
       facets={data?.facets}
+      sellerNames={sellerNames}
       onChange={update}
       onReset={reset}
     />
@@ -129,7 +138,7 @@ export function CatalogPage() {
         {filters.sellerId && (
           <Box>
             <Chip
-              label={`Продавець: ${sellerName ?? 'обраний'}`}
+              label={`Продавець: ${sellerName ?? '…'}`}
               onDelete={() => update({ sellerId: undefined })}
             />
           </Box>

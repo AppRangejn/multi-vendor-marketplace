@@ -8,11 +8,24 @@ import { json, mockServer } from '@/test/server';
 import { authState } from '@/test/session';
 import { CatalogPage } from './CatalogPage';
 
-function serve(items = [product()]) {
+const LIGHT = '22222222-2222-4222-8222-222222222222';
+const WOOD = '44444444-4444-4444-8444-444444444444';
+
+function serve(items = [product()], sellerCounts: Record<string, number> = {}) {
   return mockServer((request) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith('/categories')) return json(200, categories());
-    return json(200, catalogPage(items));
+    if (url.pathname.endsWith(`/sellers/${WOOD}`)) {
+      return json(200, {
+        userId: WOOD,
+        storeName: 'Деревина',
+        description: null,
+        since: '2026-01-01T00:00:00.000Z',
+      });
+    }
+    const page = catalogPage(items);
+    page.facets.sellerId = sellerCounts;
+    return json(200, page);
   });
 }
 
@@ -79,5 +92,34 @@ describe('CatalogPage', () => {
     serve([]);
     renderCatalog();
     expect(await screen.findByText('Нічого не знайдено')).toBeInTheDocument();
+  });
+
+  it('filters by seller and names sellers that are not on the page', async () => {
+    const calls = serve([product()], { [LIGHT]: 3, [WOOD]: 1 });
+    renderCatalog();
+    await screen.findByRole('heading', { name: 'Лампа' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Фільтри/ }));
+
+    expect(
+      await screen.findByRole('radio', { name: 'Світло (3)' }),
+    ).toBeInTheDocument();
+    await user.click(
+      await screen.findByRole('radio', { name: 'Деревина (1)' }),
+    );
+
+    await vi.waitFor(() =>
+      expect(catalogCalls(calls).at(-1)!.searchParams.get('sellerId')).toBe(
+        WOOD,
+      ),
+    );
+  });
+
+  it('names the selected seller in the filter chip', async () => {
+    serve([product()]);
+    renderCatalog(`/?sellerId=${WOOD}`);
+    expect(
+      await screen.findByRole('button', { name: 'Продавець: Деревина' }),
+    ).toBeInTheDocument();
   });
 });

@@ -2,7 +2,15 @@ import { API_TAG } from '@/constants/api';
 import { NOTIFICATION_KIND, WS_SERVER_EVENT } from '@/constants/realtime';
 import { useAppDispatch } from '@/hooks/store';
 import { baseApi } from '@/store/api/base.api';
+import {
+  SELLER_AUCTIONS,
+  SELLER_DASHBOARD_TAG,
+  SELLER_PRODUCTS_LIST_TAG,
+  sellerApi,
+} from '@/store/api/seller.api';
+import type { AuctionLiveData } from '@/types/auction';
 import type { NotificationData } from '@/types/realtime';
+import { applyAuctionUpdate } from '@/utils/seller-dashboard';
 import { useRealtimeEvent } from './hooks';
 
 type Tag = Parameters<typeof baseApi.util.invalidateTags>[0][number];
@@ -44,8 +52,28 @@ export function RealtimeCacheSync() {
   useRealtimeEvent(WS_SERVER_EVENT.SELLER_ORDER_CREATED, () =>
     invalidate([API_TAG.SELLER_ORDERS, API_TAG.FINANCE, API_TAG.ANALYTICS]),
   );
-  useRealtimeEvent(WS_SERVER_EVENT.AUCTION_UPDATED, () =>
-    invalidate([{ type: API_TAG.AUCTIONS, id: 'SELLER' }]),
+  useRealtimeEvent<AuctionLiveData>(
+    WS_SERVER_EVENT.AUCTION_UPDATED,
+    ({ data }) => {
+      let refetchDashboard = false;
+      dispatch(
+        sellerApi.util.updateQueryData(
+          'getSellerDashboard',
+          undefined,
+          (dashboard) => {
+            refetchDashboard = applyAuctionUpdate(dashboard, data);
+          },
+        ),
+      );
+      invalidate(
+        refetchDashboard
+          ? [SELLER_AUCTIONS, SELLER_DASHBOARD_TAG]
+          : [SELLER_AUCTIONS],
+      );
+    },
+  );
+  useRealtimeEvent(WS_SERVER_EVENT.STOCK_UPDATED, () =>
+    invalidate([SELLER_PRODUCTS_LIST_TAG]),
   );
   useRealtimeEvent<NotificationData>(
     WS_SERVER_EVENT.NOTIFICATION,

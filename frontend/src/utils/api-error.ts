@@ -3,6 +3,7 @@ import {
   ERROR_MESSAGES,
   NETWORK_ERROR_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
+  VALIDATION_MESSAGES,
 } from '@/constants/messages';
 import type { ApiError, ValidationErrorDetail } from '@/types/api';
 
@@ -44,6 +45,8 @@ const isValidationDetails = (
       Array.isArray((detail as ValidationErrorDetail).errors),
   );
 
+const formFieldOf = (path: string): string => path.split('.').at(-1) ?? path;
+
 export const fieldErrors = (error: QueryError): Record<string, string> => {
   const apiError = toApiError(error);
   if (
@@ -53,6 +56,9 @@ export const fieldErrors = (error: QueryError): Record<string, string> => {
     return {};
   }
   return Object.fromEntries(
-    apiError.details.map(({ field, errors }) => [field, errors.join(', ')]),
+    apiError.details.map(({ field }) => [
+      formFieldOf(field),
+      VALIDATION_MESSAGES.INVALID,
+    ]),
   );
 };

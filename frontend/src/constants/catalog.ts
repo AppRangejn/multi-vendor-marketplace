@@ -31,6 +31,8 @@ export const SEARCH_SORT_LABEL: Readonly<Record<SearchSort, string>> = {
 export const CATALOG_PAGE_SIZE = 20;
 export const REVIEWS_PAGE_SIZE = 10;
 export const SEARCH_DEBOUNCE_MS = 400;
+export const SELLER_FACET_LIMIT = 8;
+
 export const MIN_RATING_OPTIONS = [4, 3, 2, 1] as const;
 
 export const CATALOG_PARAM = {

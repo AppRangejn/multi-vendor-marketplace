@@ -21,7 +21,18 @@ import type {
 } from '@/types/seller';
 import { baseApi } from './base.api';
 
-const SELLER_AUCTIONS = { type: API_TAG.AUCTIONS, id: 'SELLER' } as const;
+export const SELLER_AUCTIONS = {
+  type: API_TAG.AUCTIONS,
+  id: 'SELLER',
+} as const;
+export const SELLER_DASHBOARD_TAG = {
+  type: API_TAG.ANALYTICS,
+  id: 'SELLER_DASHBOARD',
+} as const;
+export const SELLER_PRODUCTS_LIST_TAG = {
+  type: API_TAG.SELLER_PRODUCTS,
+  id: 'LIST',
+} as const;
 
 export const sellerApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -40,7 +51,7 @@ export const sellerApi = baseApi.injectEndpoints({
 
     getSellerDashboard: build.query<SellerDashboard, void>({
       query: () => '/seller/analytics/dashboard',
-      providesTags: [API_TAG.ANALYTICS],
+      providesTags: [API_TAG.ANALYTICS, SELLER_DASHBOARD_TAG],
     }),
     getSellerSalesChart: build.query<SalesChart, number>({
       query: (days) => ({
@@ -55,7 +66,7 @@ export const sellerApi = baseApi.injectEndpoints({
       PageArgs & { status?: ProductStatus }
     >({
       query: (params) => ({ url: '/seller/products', params }),
-      providesTags: [API_TAG.SELLER_PRODUCTS],
+      providesTags: [API_TAG.SELLER_PRODUCTS, SELLER_PRODUCTS_LIST_TAG],
     }),
     getSellerProduct: build.query<SellerProduct, string>({
       query: (id) => `/seller/products/${id}`,

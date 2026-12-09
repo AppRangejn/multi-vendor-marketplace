@@ -6,6 +6,13 @@ export interface ProductSeller {
   storeName: string;
 }
 
+export interface PublicSeller {
+  userId: string;
+  storeName: string;
+  description: string | null;
+  since: string;
+}
+
 export interface ProductCategory {
   id: string;
   name: string;

@@ -21,6 +21,7 @@ import type {
 } from '@/types/catalog';
 import { CategoryTree } from './CategoryTree';
 import { PriceRangeForm } from './PriceRangeForm';
+import { SellerFacet } from './SellerFacet';
 
 const ANY = '';
 
@@ -28,6 +29,7 @@ interface CatalogFiltersProps {
   filters: Filters;
   categories: CategoryNode[];
   facets?: CatalogFacets;
+  sellerNames: Record<string, string>;
   onChange: (patch: Partial<Filters>) => void;
   onReset: () => void;
 }
@@ -50,9 +52,14 @@ export function CatalogFilters({
   filters,
   categories,
   facets,
+  sellerNames,
   onChange,
   onReset,
 }: CatalogFiltersProps) {
+  const sellerCounts = facets?.sellerId ?? {};
+  const showSellers =
+    !!filters.sellerId || Object.keys(sellerCounts).length > 0;
+
   return (
     <Stack
       spacing={2}
@@ -94,6 +101,17 @@ export function CatalogFilters({
           ))}
         </RadioGroup>
       </Section>
+
+      {showSellers && (
+        <Section title="Продавець">
+          <SellerFacet
+            counts={sellerCounts}
+            names={sellerNames}
+            selectedId={filters.sellerId}
+            onSelect={(sellerId) => onChange({ sellerId })}
+          />
+        </Section>
+      )}
 
       <Section title="Ціна">
         <PriceRangeForm
