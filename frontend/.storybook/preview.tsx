@@ -1,20 +1,15 @@
-import CssBaseline from '@mui/material/CssBaseline';
-import { ThemeProvider } from '@mui/material/styles';
 import type { Decorator, Preview } from '@storybook/react-vite';
-import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router';
-import { createAppStore } from '../src/store';
-import { theme } from '../src/theme';
+import {
+  type StoryEnvironment,
+  StoryProviders,
+} from '../src/stories/StoryProviders';
 
-const withProviders: Decorator = (Story) => (
-  <Provider store={createAppStore()}>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <MemoryRouter>
-        <Story />
-      </MemoryRouter>
-    </ThemeProvider>
-  </Provider>
+const withProviders: Decorator = (Story, context) => (
+  <StoryProviders
+    environment={(context.parameters.environment ?? {}) as StoryEnvironment}
+  >
+    <Story />
+  </StoryProviders>
 );
 
 const preview: Preview = {
