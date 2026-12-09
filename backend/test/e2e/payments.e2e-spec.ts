@@ -137,6 +137,27 @@ describe('Payments saga, ledger, refunds & payouts (e2e)', () => {
     return res.body as OrderBody;
   };
 
+  const cartLines = async () =>
+    (
+      (await http().get('/api/v1/cart').set(buyer.auth).expect(200)).body as {
+        sellers: { items: { productId: string; quantity: number }[] }[];
+      }
+    ).sellers
+      .flatMap((group) => group.items)
+      .map((item) => [item.productId, item.quantity] as const)
+      .sort(byText);
+
+  const waitForRestoredCart = async (lines: [string, number][]) => {
+    await vi.waitFor(
+      async () =>
+        expect(await cartLines()).toEqual(
+          lines.map(([name, quantity]) => [ids[name], quantity]).sort(byText),
+        ),
+      WAIT,
+    );
+    await http().delete('/api/v1/cart').set(buyer.auth).expect(204);
+  };
+
   const orderOf = async (id: string) =>
     (await http().get(`/api/v1/orders/${id}`).set(buyer.auth).expect(200))
       .body as OrderBody;
@@ -303,6 +324,10 @@ describe('Payments saga, ledger, refunds & payouts (e2e)', () => {
       status: 'FAILED',
       failureReason: 'declined: insufficient_funds',
     });
+    await waitForRestoredCart([
+      ['kettle', 1],
+      ['rug', 2],
+    ]);
   });
 
   it('expires payments stuck while the gateway is down', async () => {
@@ -329,6 +354,7 @@ describe('Payments saga, ledger, refunds & payouts (e2e)', () => {
     expect(
       await prisma.payment.findUniqueOrThrow({ where: { orderId: order.id } }),
     ).toMatchObject({ status: 'FAILED', failureReason: 'payment_timeout' });
+    await waitForRestoredCart([['mug', 3]]);
   });
 
   it('reconciles an order whose payment.captured event never got through', async () => {

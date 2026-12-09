@@ -34,6 +34,8 @@ const AUCTION_PUBLIC_FIELDS = [
   'checkoutDeadline',
 ] as const;
 
+const CART_RESTORED_FIELDS = ['cartId', 'orderId', 'productIds'] as const;
+
 const PRODUCT_PUBLIC_FIELDS = [
   'productId',
   'status',
@@ -48,6 +50,11 @@ const pick = (payload: EventPayload, fields: readonly string[]) =>
 
 const text = (payload: EventPayload, field: string): string | undefined =>
   typeof payload[field] === 'string' ? payload[field] : undefined;
+
+const userOf = (payload: EventPayload): string | undefined => {
+  const userId = text(payload, 'userId');
+  return userId && WS_ROOM.user(userId);
+};
 
 @Injectable()
 export class NotificationsService {
@@ -229,6 +236,15 @@ export class NotificationsService {
           }),
         ];
       }
+
+      case DOMAIN_EVENT.CART_RESTORED:
+        return [
+          push(
+            [userOf(p)],
+            WS_SERVER_EVENT.CART_UPDATED,
+            pick(p, CART_RESTORED_FIELDS),
+          ),
+        ];
 
       case DOMAIN_EVENT.SELLER_APPROVED:
         return [

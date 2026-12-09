@@ -100,17 +100,27 @@ export class OrderPaymentService {
       tx,
     );
     const rows = await this.sellerOrders.findAllOfOrder(orderId, tx);
-    await this.stock.release(
-      tx,
-      rows.flatMap((row) =>
-        row.items
-          .filter((item) => !item.isAuctionWin)
-          .map((item) => ({
-            productId: item.productId,
-            quantity: item.quantity,
-          })),
-      ),
+    const lines = rows.flatMap((row) =>
+      row.items
+        .filter((item) => !item.isAuctionWin)
+        .map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
     );
+    await this.stock.release(tx, lines);
+    if (lines.length > 0) {
+      await this.outbox.append(tx, {
+        type: DOMAIN_EVENT.ORDER_PAYMENT_FAILED,
+        aggregateType: AGGREGATE.ORDER,
+        aggregateId: orderId,
+        payload: {
+          orderId,
+          customerId: rows[0].order.customerId,
+          items: lines,
+        },
+      });
+    }
     this.logger.warn(
       { orderId },
       'Payment failed, order cancelled and restocked',

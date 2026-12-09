@@ -210,6 +210,26 @@ describe('NotificationsService', () => {
     });
   });
 
+  it('tells the buyer that the cart was refilled after a failed payment', async () => {
+    const { service } = setup();
+    const [push] = await service.pushesFor(
+      event(DOMAIN_EVENT.CART_RESTORED, AGGREGATE.CART, {
+        cartId: 'cart-1',
+        userId: 'buyer',
+        orderId: 'o-1',
+        productIds: ['p1'],
+      }),
+    );
+    expect(push).toMatchObject({
+      rooms: ['user:buyer'],
+      event: WS_SERVER_EVENT.CART_UPDATED,
+      message: {
+        type: DOMAIN_EVENT.CART_RESTORED,
+        data: { cartId: 'cart-1', orderId: 'o-1', productIds: ['p1'] },
+      },
+    });
+  });
+
   it('skips a failed payment whose order is gone', async () => {
     const { service } = setup(null);
     expect(

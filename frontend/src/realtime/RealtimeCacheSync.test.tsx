@@ -2,6 +2,7 @@ import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROLE } from '@/constants/roles';
 import { SellerDashboardPage } from '@/pages/seller/SellerDashboardPage';
+import { cartApi } from '@/store/api/cart.api';
 import { sellerApi } from '@/store/api/seller.api';
 import { AUTH_STATUS } from '@/store/slices/auth.slice';
 import { salesChart } from '@/stories/sales';
@@ -139,6 +140,26 @@ describe('RealtimeCacheSync', () => {
     await vi.waitFor(() =>
       expect(callsTo(calls, '/seller/products')).toHaveLength(2),
     );
+    expect(callsTo(calls, '/dashboard')).toHaveLength(1);
+    subscription.unsubscribe();
+  });
+
+  it('reloads the cart when the server puts items back after a failed payment', async () => {
+    const calls = serve();
+    const { realtime, store } = renderDashboard();
+    await screen.findByText(/Ставок: 1/);
+    const subscription = store.dispatch(cartApi.endpoints.getCart.initiate());
+    await subscription;
+    expect(callsTo(calls, '/cart')).toHaveLength(1);
+
+    act(() =>
+      realtime.emit(
+        'cart.updated',
+        message('cart.updated', { cartId: 'cart-1', productIds: [LOT] }),
+      ),
+    );
+
+    await vi.waitFor(() => expect(callsTo(calls, '/cart')).toHaveLength(2));
     expect(callsTo(calls, '/dashboard')).toHaveLength(1);
     subscription.unsubscribe();
   });

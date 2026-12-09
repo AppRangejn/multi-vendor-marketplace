@@ -11,6 +11,7 @@ export const WS_SERVER_EVENT = {
   STOCK_UPDATED: 'stock.updated',
   AUCTION_UPDATED: 'auction.updated',
   ORDER_UPDATED: 'order.updated',
+  CART_UPDATED: 'cart.updated',
   SELLER_ORDER_CREATED: 'seller-order.created',
   NOTIFICATION: 'notification',
   SESSION_EXPIRED: 'session.expired',

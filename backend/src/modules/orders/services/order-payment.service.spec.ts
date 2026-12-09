@@ -98,6 +98,33 @@ describe('OrderPaymentService', () => {
     ]);
   });
 
+  it('asks the cart to take back the fixed-price items of a failed payment', async () => {
+    const { service, outbox } = setup();
+    await service.markFailed(tx, 'order-1');
+
+    expect(outbox.append.mock.calls[0][1]).toMatchObject({
+      type: 'order.payment_failed',
+      aggregateType: 'order',
+      aggregateId: 'order-1',
+      payload: {
+        orderId: 'order-1',
+        customerId: 'c1',
+        items: [{ productId: 'p1', quantity: 2 }],
+      },
+    });
+  });
+
+  it('emits nothing for the cart when every item was an auction win', async () => {
+    const { service, sellerOrders, stock, outbox } = setup();
+    sellerOrders.findAllOfOrder.mockResolvedValue([
+      { ...rows[0], items: [rows[0].items[1]] },
+    ]);
+    await service.markFailed(tx, 'order-1');
+
+    expect(stock.release).toHaveBeenCalledWith(tx, []);
+    expect(outbox.append).not.toHaveBeenCalled();
+  });
+
   it('ignores outcomes for orders that already left PENDING_PAYMENT', async () => {
     const { service, sellerOrders, stock, outbox } = setup(false);
     await service.markPaid(tx, 'order-1');

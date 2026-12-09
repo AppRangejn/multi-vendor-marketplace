@@ -49,6 +49,9 @@ export function RealtimeCacheSync() {
         API_TAG.FINANCE,
       ]),
   );
+  useRealtimeEvent(WS_SERVER_EVENT.CART_UPDATED, () =>
+    invalidate([API_TAG.CART]),
+  );
   useRealtimeEvent(WS_SERVER_EVENT.SELLER_ORDER_CREATED, () =>
     invalidate([API_TAG.SELLER_ORDERS, API_TAG.FINANCE, API_TAG.ANALYTICS]),
   );
