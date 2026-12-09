@@ -159,6 +159,43 @@ describe('CartPage', () => {
     );
   });
 
+  it('starts over with a new idempotency key when the old one was used for another request', async () => {
+    const posted: Request[] = [];
+    serve(
+      () => cart(),
+      (request) => {
+        posted.push(request);
+        return posted.length === 1
+          ? json(422, {
+              statusCode: 422,
+              code: 'IDEMPOTENCY_KEY_REUSED',
+              message: 'reused',
+            })
+          : json(201, order());
+      },
+    );
+    renderCart();
+    const user = userEvent.setup();
+    const submit = await screen.findByRole('button', {
+      name: 'Оформити замовлення',
+    });
+
+    await user.click(submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      ERROR_MESSAGES.IDEMPOTENCY_KEY_REUSED,
+    );
+    await user.click(submit);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Замовлення оформлено' }),
+    ).toBeInTheDocument();
+    expect(posted).toHaveLength(2);
+    expect(posted[1].headers.get('Idempotency-Key')).toBeTruthy();
+    expect(posted[1].headers.get('Idempotency-Key')).not.toBe(
+      posted[0].headers.get('Idempotency-Key'),
+    );
+  });
+
   it('refreshes the cart when prices changed', async () => {
     let current = cart();
     const calls = serve(

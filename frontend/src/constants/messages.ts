@@ -121,7 +121,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   [ERROR_CODE.CATEGORY_TOO_DEEP]:
     'Максимальна вкладеність категорій — 3 рівні.',
   [ERROR_CODE.IDEMPOTENCY_KEY_REUSED]:
-    'Запит уже обробляється. Спробуйте ще раз.',
+    'Дані запиту змінилися з попередньої спроби. Перевірте їх і спробуйте ще раз.',
   [ERROR_CODE.BAD_REQUEST]:
     'Некоректний запит. Оновіть сторінку та спробуйте ще раз.',
   [ERROR_CODE.UNAUTHORIZED]: SESSION_EXPIRED_MESSAGE,

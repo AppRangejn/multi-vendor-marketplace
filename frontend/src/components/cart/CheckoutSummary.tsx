@@ -17,7 +17,6 @@ import { formatMoney } from '@/utils/money';
 const RETRYABLE = new Set<string>([
   ERROR_CODE.RATE_LIMITED,
   ERROR_CODE.SERVICE_UNAVAILABLE,
-  ERROR_CODE.IDEMPOTENCY_KEY_REUSED,
 ]);
 
 export function CheckoutSummary({ cart, busy }: { cart: Cart; busy: boolean }) {

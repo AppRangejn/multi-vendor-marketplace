@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ERROR_MESSAGES } from '@/constants/messages';
 import { AUTH_STATUS } from '@/store/slices/auth.slice';
 import { fakeRealtime } from '@/test/fake-realtime';
 import { auction } from '@/test/fixtures';
@@ -182,6 +183,58 @@ describe('AuctionPanel', () => {
       .click(await screen.findByRole('button', { name: /Оформити покупку/ }));
     expect(await screen.findByText(/Замовлення створено/)).toBeInTheDocument();
     expect(checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the checkout key for a busy server but drops a rejected one', async () => {
+    const keys: (string | null)[] = [];
+    const failures = [
+      json(503, { statusCode: 503, code: 'SERVICE_UNAVAILABLE', message: 'x' }),
+      json(422, {
+        statusCode: 422,
+        code: 'IDEMPOTENCY_KEY_REUSED',
+        message: 'x',
+      }),
+    ];
+    serve({
+      lot: auction({
+        status: 'AWAITING_CHECKOUT',
+        winnerId: ME,
+        currentPrice: 150000,
+        checkoutDeadline: new Date(Date.now() + 86_400_000).toISOString(),
+      }),
+      checkout: (request) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return (
+          failures.shift() ??
+          json(201, {
+            id: 'o1',
+            status: 'PAID',
+            totalAmount: 150000,
+            refundedAmount: 0,
+            currency: 'UAH',
+            hasCancellations: false,
+            createdAt: '',
+            updatedAt: '',
+          })
+        );
+      },
+    });
+    renderPanel();
+    const user = userEvent.setup();
+    const submit = await screen.findByRole('button', {
+      name: /Оформити покупку/,
+    });
+
+    await user.click(submit);
+    await screen.findAllByText(ERROR_MESSAGES.SERVICE_UNAVAILABLE);
+    await user.click(submit);
+    await screen.findAllByText(ERROR_MESSAGES.IDEMPOTENCY_KEY_REUSED);
+    await user.click(submit);
+
+    expect(await screen.findByText(/Замовлення створено/)).toBeInTheDocument();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).toBeTruthy();
+    expect(keys[2]).not.toBe(keys[1]);
   });
 
   it('does not let the seller bid on their own lot', async () => {
