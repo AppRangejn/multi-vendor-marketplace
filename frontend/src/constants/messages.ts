@@ -22,6 +22,10 @@ export const ERROR_CODE = {
   CART_LIMIT_EXCEEDED: 'CART_LIMIT_EXCEEDED',
   CANNOT_BUY_OWN_PRODUCT: 'CANNOT_BUY_OWN_PRODUCT',
   PRODUCT_TYPE_MISMATCH: 'PRODUCT_TYPE_MISMATCH',
+  REVIEW_NOT_ALLOWED: 'REVIEW_NOT_ALLOWED',
+  REVIEW_EXISTS: 'REVIEW_EXISTS',
+  DISPUTE_NOT_ALLOWED: 'DISPUTE_NOT_ALLOWED',
+  DISPUTE_ALREADY_OPEN: 'DISPUTE_ALREADY_OPEN',
 } as const;
 
 export const NETWORK_ERROR_MESSAGE =
@@ -56,6 +60,12 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'У кошику може бути не більше 50 різних товарів.',
   [ERROR_CODE.CANNOT_BUY_OWN_PRODUCT]: 'Не можна купувати власні товари.',
   [ERROR_CODE.PRODUCT_TYPE_MISMATCH]: 'Лот аукціону не можна додати в кошик.',
+  [ERROR_CODE.REVIEW_NOT_ALLOWED]:
+    'Відгук можна залишити лише після отримання товару.',
+  [ERROR_CODE.REVIEW_EXISTS]: 'Ви вже залишили відгук на цей товар.',
+  [ERROR_CODE.DISPUTE_NOT_ALLOWED]:
+    'Спір для цього замовлення відкрити неможливо: минув строк або кошти вже виплачені продавцю.',
+  [ERROR_CODE.DISPUTE_ALREADY_OPEN]: 'Спір щодо цього замовлення вже відкрито.',
   [ERROR_CODE.IDEMPOTENCY_KEY_REUSED]:
     'Запит уже обробляється. Спробуйте ще раз.',
 };

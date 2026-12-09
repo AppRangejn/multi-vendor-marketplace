@@ -30,6 +30,9 @@ const authSlice = createSlice({
       state.user = action.payload.user;
       state.status = AUTH_STATUS.AUTHENTICATED;
     },
+    userUpdated(state, action: PayloadAction<User>) {
+      if (state.user?.id === action.payload.id) state.user = action.payload;
+    },
     sessionEnded(state) {
       state.accessToken = null;
       state.user = null;
@@ -43,7 +46,7 @@ const authSlice = createSlice({
   },
 });
 
-export const { sessionStarted, sessionEnded } = authSlice.actions;
+export const { sessionStarted, sessionEnded, userUpdated } = authSlice.actions;
 export const { selectAccessToken, selectCurrentUser, selectAuthStatus } =
   authSlice.selectors;
 export default authSlice;

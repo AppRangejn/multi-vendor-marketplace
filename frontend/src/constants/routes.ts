@@ -7,9 +7,16 @@ export const ROUTES = {
   REGISTER: '/register',
   OAUTH_CALLBACK: '/auth/callback',
   ACCOUNT: '/account',
+  ACCOUNT_ORDERS: '/account/orders',
+  ACCOUNT_ORDER: '/account/orders/:orderId',
+  ACCOUNT_DISPUTES: '/account/disputes',
+  ACCOUNT_PROFILE: '/account/profile',
   SELLER: '/seller',
   ADMIN: '/admin',
 } as const;
+
+export const accountOrderPath = (orderId: string) =>
+  `/account/orders/${orderId}`;
 
 export const productPath = (productId: string) => `/products/${productId}`;
 

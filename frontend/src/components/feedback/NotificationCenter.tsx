@@ -9,7 +9,7 @@ import {
   NOTIFICATION_TEXT,
 } from '@/constants/notifications';
 import { NOTIFICATION_KIND, WS_SERVER_EVENT } from '@/constants/realtime';
-import { ROUTES, productPath } from '@/constants/routes';
+import { ROUTES, accountOrderPath, productPath } from '@/constants/routes';
 import { useRealtimeEvent } from '@/realtime/hooks';
 import type { NotificationData } from '@/types/realtime';
 
@@ -29,7 +29,7 @@ const SELLER_KINDS = new Set<string>([
   NOTIFICATION_KIND.DISPUTE_OPENED,
 ]);
 
-function linkOf({ kind, productId }: NotificationData): {
+function linkOf({ kind, productId, orderId }: NotificationData): {
   to: string;
   label: string;
 } {
@@ -38,6 +38,9 @@ function linkOf({ kind, productId }: NotificationData): {
   }
   if (SELLER_KINDS.has(kind))
     return { to: ROUTES.SELLER, label: 'Кабінет продавця' };
+  if (typeof orderId === 'string') {
+    return { to: accountOrderPath(orderId), label: 'До замовлення' };
+  }
   return { to: ROUTES.ACCOUNT, label: 'Мій кабінет' };
 }
 

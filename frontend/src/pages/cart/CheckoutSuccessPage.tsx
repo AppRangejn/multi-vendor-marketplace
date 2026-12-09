@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, Navigate, useLocation } from 'react-router';
-import { ROUTES } from '@/constants/routes';
+import { ROUTES, accountOrderPath } from '@/constants/routes';
 import type { Order } from '@/types/order';
 import { formatMoney } from '@/utils/money';
 
@@ -15,7 +15,7 @@ interface SuccessState {
 export function CheckoutSuccessPage() {
   const { order, sellers = [] } =
     (useLocation().state as SuccessState | null) ?? {};
-  if (!order) return <Navigate to={ROUTES.ACCOUNT} replace />;
+  if (!order) return <Navigate to={ROUTES.ACCOUNT_ORDERS} replace />;
 
   return (
     <Stack
@@ -39,8 +39,12 @@ export function CheckoutSuccessPage() {
         Статус оплати та доставки оновлюватиметься в кабінеті в реальному часі.
       </Typography>
       <Stack direction="row" spacing={1}>
-        <Button component={RouterLink} to={ROUTES.ACCOUNT} variant="contained">
-          Мої замовлення
+        <Button
+          component={RouterLink}
+          to={accountOrderPath(order.id)}
+          variant="contained"
+        >
+          Переглянути замовлення
         </Button>
         <Button component={RouterLink} to={ROUTES.HOME}>
           Продовжити покупки

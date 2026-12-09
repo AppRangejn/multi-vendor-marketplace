@@ -1,5 +1,5 @@
 import type { Cart } from '@/types/cart';
-import type { Order } from '@/types/order';
+import type { CustomerSellerOrder, Dispute, Order } from '@/types/order';
 import { recalculate } from '@/utils/cart';
 import type { Auction } from '@/types/auction';
 import type { CatalogPage, CategoryNode, Product } from '@/types/catalog';
@@ -135,6 +135,50 @@ export const order = (overrides: Partial<Order> = {}): Order => ({
   refundedAmount: 0,
   currency: 'UAH',
   hasCancellations: false,
+  createdAt: '2026-12-09T00:00:00.000Z',
+  updatedAt: '2026-12-09T00:00:00.000Z',
+  ...overrides,
+});
+
+export const sellerOrder = (
+  overrides: Partial<CustomerSellerOrder> = {},
+): CustomerSellerOrder => ({
+  id: 'so-1',
+  status: 'COMPLETED',
+  subtotal: 5000,
+  refundedAmount: 0,
+  cancelReason: null,
+  shippedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  completedAt: new Date(Date.now() - 86_400_000).toISOString(),
+  cancelledAt: null,
+  items: [
+    {
+      id: 'item-1',
+      productId: '11111111-1111-4111-8111-111111111111',
+      title: 'Лампа',
+      unitPrice: 2500,
+      quantity: 2,
+      refundedQuantity: 0,
+      lineTotal: 5000,
+      isAuctionWin: false,
+    },
+  ],
+  seller: { id: 'seller-a', storeName: 'Світло' },
+  ...overrides,
+});
+
+export const dispute = (overrides: Partial<Dispute> = {}): Dispute => ({
+  id: 'd-1',
+  sellerOrderId: 'so-1',
+  orderId: 'order-1',
+  sellerId: 'seller-a',
+  customerId: 'user-1',
+  status: 'OPEN',
+  reason: 'Не працює',
+  resolution: null,
+  refundAmount: null,
+  resolutionNote: null,
+  resolvedAt: null,
   createdAt: '2026-12-09T00:00:00.000Z',
   updatedAt: '2026-12-09T00:00:00.000Z',
   ...overrides,

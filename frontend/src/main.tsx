@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { RouterProvider } from 'react-router';
 import { realtime } from '@/realtime';
+import { RealtimeCacheSync } from '@/realtime/RealtimeCacheSync';
 import { RealtimeProvider } from '@/realtime/RealtimeProvider';
 import { router } from '@/routes';
 import { store } from '@/store';
@@ -16,6 +17,7 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider theme={theme}>
         <CssBaseline enableColorScheme />
         <RealtimeProvider client={realtime}>
+          <RealtimeCacheSync />
           <RouterProvider router={router} />
         </RealtimeProvider>
       </ThemeProvider>

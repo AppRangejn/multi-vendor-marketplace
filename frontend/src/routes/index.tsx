@@ -1,8 +1,15 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { ROLE } from '@/constants/roles';
 import { ROUTES } from '@/constants/routes';
 import { AuthLayout } from '@/layouts/AuthLayout';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
+import {
+  type DashboardNavItem,
+  DashboardLayout,
+} from '@/layouts/DashboardLayout';
+import { DisputesPage } from '@/pages/account/DisputesPage';
+import { OrderDetailsPage } from '@/pages/account/OrderDetailsPage';
+import { OrdersPage } from '@/pages/account/OrdersPage';
+import { ProfilePage } from '@/pages/account/ProfilePage';
 import { MainLayout } from '@/layouts/MainLayout';
 import { RootLayout } from '@/layouts/RootLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -15,6 +22,12 @@ import { CatalogPage } from '@/pages/catalog/CatalogPage';
 import { ProductPage } from '@/pages/product/ProductPage';
 import { GuestOnly } from './GuestOnly';
 import { RequireAuth } from './RequireAuth';
+
+const ACCOUNT_NAV: DashboardNavItem[] = [
+  { to: ROUTES.ACCOUNT_ORDERS, label: 'Замовлення' },
+  { to: ROUTES.ACCOUNT_DISPUTES, label: 'Спори' },
+  { to: ROUTES.ACCOUNT_PROFILE, label: 'Профіль' },
+];
 
 export const routes: RouteObject[] = [
   {
@@ -62,9 +75,40 @@ export const routes: RouteObject[] = [
             path: ROUTES.ACCOUNT,
             element: (
               <RequireAuth>
-                <DashboardLayout title="Мій кабінет" navItems={[]} />
+                <DashboardLayout title="Мій кабінет" navItems={ACCOUNT_NAV} />
               </RequireAuth>
             ),
+            children: [
+              {
+                index: true,
+                element: <Navigate to={ROUTES.ACCOUNT_ORDERS} replace />,
+              },
+              {
+                path: ROUTES.ACCOUNT_ORDERS,
+                element: (
+                  <RequireAuth roles={[ROLE.CUSTOMER]}>
+                    <OrdersPage />
+                  </RequireAuth>
+                ),
+              },
+              {
+                path: ROUTES.ACCOUNT_ORDER,
+                element: (
+                  <RequireAuth roles={[ROLE.CUSTOMER]}>
+                    <OrderDetailsPage />
+                  </RequireAuth>
+                ),
+              },
+              {
+                path: ROUTES.ACCOUNT_DISPUTES,
+                element: (
+                  <RequireAuth roles={[ROLE.CUSTOMER]}>
+                    <DisputesPage />
+                  </RequireAuth>
+                ),
+              },
+              { path: ROUTES.ACCOUNT_PROFILE, element: <ProfilePage /> },
+            ],
           },
           {
             path: ROUTES.SELLER,

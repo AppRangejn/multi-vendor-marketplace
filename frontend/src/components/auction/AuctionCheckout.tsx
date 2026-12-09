@@ -5,7 +5,7 @@ import Stack from '@mui/material/Stack';
 import { useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { ERROR_CODE } from '@/constants/messages';
-import { ROUTES } from '@/constants/routes';
+import { accountOrderPath } from '@/constants/routes';
 import { useCheckoutAuctionMutation } from '@/store/api/auction.api';
 import type { Auction } from '@/types/auction';
 import type { Order } from '@/types/order';
@@ -45,8 +45,8 @@ export function AuctionCheckout({ auction }: { auction: Auction }) {
     return (
       <Alert severity="success">
         Замовлення створено на суму {formatMoney(order.totalAmount)}.{' '}
-        <Link component={RouterLink} to={ROUTES.ACCOUNT}>
-          Перейти до замовлень
+        <Link component={RouterLink} to={accountOrderPath(order.id)}>
+          Переглянути замовлення
         </Link>
       </Alert>
     );
