@@ -6,6 +6,7 @@ export const CACHE_KEY = {
   catalogQuery: (generation: number, queryHash: string) =>
     `${PREFIX}:catalog:g${generation}:${queryHash}`,
   categories: `${PREFIX}:categories`,
+  searchFingerprints: `${PREFIX}:search:fingerprints`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {

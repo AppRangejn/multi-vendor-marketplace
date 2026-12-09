@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { PRODUCT_STATUS } from '#common/constants/index.js';
 import type { ProductSearchDocument } from '#infrastructure/search/search-engine.port.js';
 import type { CategoryTree } from '#modules/categories/services/category-tree.js';
@@ -28,3 +29,11 @@ export function toSearchDocument(
     version: product.version,
   };
 }
+
+export const ABSENT_FINGERPRINT = 'absent';
+
+export const searchFingerprint = ({
+  version: _version,
+  ...document
+}: ProductSearchDocument): string =>
+  createHash('sha256').update(JSON.stringify(document)).digest('base64url');

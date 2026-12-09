@@ -15,7 +15,7 @@ const DOMAIN = 'catalog.e2e.test';
 const MARK = 'e2e-cat';
 
 interface CatalogBody {
-  items: { id: string; title: string; price: number | null }[];
+  items: { id: string; title: string; price: number | null; stock: number }[];
   meta: { total: number };
   facets: Record<string, Record<string, number>>;
   degraded: boolean;
@@ -250,12 +250,16 @@ describe('Catalog search, fallback & cache (e2e)', () => {
     expect(first.body.price).toBe(50_000);
   });
 
-  it('caches catalog pages per generation', async () => {
+  it('keeps catalog pages across stock changes and drops them when the index changes', async () => {
     const qs = `categoryId=${category.cameras}`;
+    const generationNow = async () =>
+      Number((await redis.get(CACHE_KEY.catalogGeneration)) ?? 0);
+    const filmIn = (body: Awaited<ReturnType<typeof browse>>) =>
+      body.items.find((p) => p.id === ids.film)!;
+    const indexer = app.get(SearchIndexerService);
+    await indexer.syncProducts([ids.film]);
     await browse(qs);
-    const generation = Number(
-      (await redis.get(CACHE_KEY.catalogGeneration)) ?? 0,
-    );
+    const generation = await generationNow();
     expect(await redis.keys(`cache:catalog:g${generation}:*`)).toHaveLength(1);
 
     const film = await prisma.product.findUniqueOrThrow({
@@ -264,11 +268,22 @@ describe('Catalog search, fallback & cache (e2e)', () => {
     await http()
       .patch(`/api/v1/seller/products/${ids.film}`)
       .set(gadgets.auth)
-      .send({ version: film.version, stock: 5 })
+      .send({ version: film.version, stock: film.stock + 4 })
       .expect(200);
-    expect(Number(await redis.get(CACHE_KEY.catalogGeneration))).toBe(
-      generation + 1,
-    );
+    await indexer.syncProducts([ids.film]);
+
+    expect(await generationNow()).toBe(generation);
+    expect(filmIn(await browse(qs)).stock).toBe(film.stock + 4);
+
+    await http()
+      .patch(`/api/v1/seller/products/${ids.film}`)
+      .set(gadgets.auth)
+      .send({ version: film.version + 1, price: 55_000 })
+      .expect(200);
+    await indexer.syncProducts([ids.film]);
+
+    expect(await generationNow()).toBe(generation + 1);
+    expect(filmIn(await browse(qs)).price).toBe(55_000);
   });
 
   it('lets admins trigger a zero-downtime full reindex', async () => {

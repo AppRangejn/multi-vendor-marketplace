@@ -52,4 +52,29 @@ describe('CacheService', () => {
     await expect(cache.invalidateProduct('p1')).resolves.toBeUndefined();
     expect(inc).toHaveBeenCalledWith({ cache: 'x', result: 'error' });
   });
+
+  it('reads and writes product pages in bulk', async () => {
+    const pipeline = { set: vi.fn(), exec: vi.fn().mockResolvedValue([]) };
+    const { cache, inc } = setup({
+      mget: vi.fn().mockResolvedValue(['{"id":"a"}', null]),
+      pipeline: () => pipeline,
+    });
+
+    const found = await cache.readMany('product', ['k:a', 'k:b']);
+    expect([...found]).toEqual([['k:a', { id: 'a' }]]);
+    expect(inc).toHaveBeenCalledWith({ cache: 'product', result: 'hit' });
+    expect(inc).toHaveBeenCalledWith({ cache: 'product', result: 'miss' });
+
+    await cache.writeMany([['k:b', { id: 'b' }]], 300);
+    expect(pipeline.set).toHaveBeenCalledWith('k:b', '{"id":"b"}', 'EX', 300);
+  });
+
+  it('drops product pages without invalidating whole catalog pages', async () => {
+    const del = vi.fn();
+    const incr = vi.fn();
+    const { cache } = setup({ del, incr });
+    await cache.invalidateProducts(['p1', 'p2']);
+    expect(del).toHaveBeenCalledWith('cache:product:p1', 'cache:product:p2');
+    expect(incr).not.toHaveBeenCalled();
+  });
 });

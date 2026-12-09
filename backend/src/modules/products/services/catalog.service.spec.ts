@@ -43,17 +43,33 @@ function setup() {
       { id: 'child', parentId: 'root' },
     ]),
   };
+  const store = new Map<string, unknown>();
   const cache = {
     catalogGeneration: vi.fn().mockResolvedValue(4),
     getOrLoad: vi.fn(
-      (
+      async (
         _name: string,
-        _key: string,
+        key: string,
         _ttl: number,
         load: () => Promise<unknown>,
-        shouldCache: (v: unknown) => boolean,
-      ) => load().then((value) => ({ value, cached: shouldCache(value) })),
+      ) => {
+        if (store.has(key)) return store.get(key);
+        const value = await load();
+        store.set(key, value);
+        return value;
+      },
     ),
+    readMany: vi.fn(
+      async (_name: string, keys: string[]) =>
+        new Map(
+          keys
+            .filter((key) => store.has(key))
+            .map((key) => [key, store.get(key)]),
+        ),
+    ),
+    writeMany: vi.fn(async (entries: [string, unknown][]) => {
+      for (const [key, value] of entries) store.set(key, value);
+    }),
   };
   const metrics = { searchDegraded: { inc: vi.fn() } };
   const service = new CatalogService(
@@ -63,20 +79,15 @@ function setup() {
     cache as unknown as CacheService,
     metrics as unknown as MetricsService,
   );
-  return { service, search, products, cache, metrics };
+  return { service, search, products, cache, metrics, store };
 }
 
 const query = (overrides: Partial<CatalogQueryDto> = {}) =>
   ({ limit: 20, offset: 0, ...overrides }) as CatalogQueryDto;
 
-type Wrapped = {
-  value: Awaited<ReturnType<CatalogService['browse']>>;
-  cached: boolean;
-};
-
 describe('CatalogService.browse', () => {
   it('hydrates search hits from the database in relevance order', async () => {
-    const { service, search, products } = setup();
+    const { service, search, products, store } = setup();
     search.searchProducts.mockResolvedValue({
       ids: ['b', 'a'],
       total: 2,
@@ -84,9 +95,9 @@ describe('CatalogService.browse', () => {
     });
     products.findLiveByIds.mockResolvedValue([row('b'), row('a')]);
 
-    const { value, cached } = (await service.browse(
+    const value = await service.browse(
       query({ q: 'lamp', categoryId: 'root' }),
-    )) as unknown as Wrapped;
+    );
 
     expect(search.searchProducts).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -103,21 +114,59 @@ describe('CatalogService.browse', () => {
       inStock: {},
     });
     expect(value.degraded).toBe(false);
-    expect(cached).toBe(true);
+    expect([...store.keys()]).toEqual([
+      expect.stringMatching(/^cache:catalog:g4:/),
+      'cache:product:b',
+      'cache:product:a',
+    ]);
   });
 
   it('falls back to the database and does not cache a degraded page', async () => {
-    const { service, search, metrics } = setup();
+    const { service, search, metrics, store } = setup();
     search.searchProducts.mockRejectedValue(new Error('ECONNREFUSED'));
 
-    const { value, cached } = (await service.browse(
-      query(),
-    )) as unknown as Wrapped;
+    const value = await service.browse(query());
 
     expect(value.degraded).toBe(true);
     expect(value.items.map((p) => p.id)).toEqual(['db-1']);
     expect(metrics.searchDegraded.inc).toHaveBeenCalled();
-    expect(cached).toBe(false);
+    expect(store.size).toBe(0);
+  });
+
+  it('keeps cached search hits but shows fresh stock from product pages', async () => {
+    const { service, search, products, store } = setup();
+    search.searchProducts.mockResolvedValue({
+      ids: ['a', 'b'],
+      total: 2,
+      facets: {},
+    });
+    products.findLiveByIds.mockResolvedValue([row('a'), row('b')]);
+    await service.browse(query());
+
+    store.delete('cache:product:b');
+    products.findLiveByIds.mockResolvedValue([{ ...row('b'), stock: 7 }]);
+    const value = await service.browse(query());
+
+    expect(search.searchProducts).toHaveBeenCalledTimes(1);
+    expect(products.findLiveByIds).toHaveBeenLastCalledWith(['b']);
+    expect(value.items.map((p) => [p.id, p.stock])).toEqual([
+      ['a', 1],
+      ['b', 7],
+    ]);
+  });
+
+  it('drops hits that are no longer live', async () => {
+    const { service, search, products } = setup();
+    search.searchProducts.mockResolvedValue({
+      ids: ['a', 'gone'],
+      total: 2,
+      facets: {},
+    });
+    products.findLiveByIds.mockResolvedValue([row('a')]);
+
+    const value = await service.browse(query());
+
+    expect(value.items.map((p) => p.id)).toEqual(['a']);
   });
 
   it('stops calling a failing search engine once the circuit opens', async () => {
@@ -129,9 +178,9 @@ describe('CatalogService.browse', () => {
 
   it('returns an empty page for an unknown category without querying', async () => {
     const { service, search } = setup();
-    const { value } = (await service.browse(
+    const value = await service.browse(
       query({ categoryId: '00000000-0000-4000-8000-000000000000' }),
-    )) as unknown as Wrapped;
+    );
     expect(value.items).toEqual([]);
     expect(search.searchProducts).not.toHaveBeenCalled();
   });

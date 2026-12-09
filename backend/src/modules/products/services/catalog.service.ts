@@ -18,6 +18,7 @@ import { CircuitBreaker } from '#infrastructure/search/circuit-breaker.js';
 import type {
   FacetDistribution,
   ProductSearchQuery,
+  ProductSearchResult,
   SearchEngine,
 } from '#infrastructure/search/search-engine.port.js';
 import { CategoriesRepository } from '#modules/categories/repositories/categories.repository.js';
@@ -61,17 +62,24 @@ export class CatalogService {
 
   async browse(dto: CatalogQueryDto): Promise<CatalogPageDto> {
     const query = await this.toSearchQuery(dto);
-    const generation = await this.cache.catalogGeneration();
-    const key = CACHE_KEY.catalogQuery(
-      generation,
-      createHash('sha256').update(JSON.stringify(query)).digest('hex'),
-    );
-    return this.cache.getOrLoad(
-      CACHE_NAME.CATALOG,
-      key,
-      CACHE_TTL_SECONDS.CATALOG_QUERY,
-      () => this.execute(query),
-      (page) => !page.degraded,
+    if (query.categoryIds?.length === 0) return this.page([], 0, {}, query);
+
+    let hits: ProductSearchResult;
+    try {
+      hits = await this.cache.getOrLoad(
+        CACHE_NAME.CATALOG,
+        await this.catalogKey(query),
+        CACHE_TTL_SECONDS.CATALOG_QUERY,
+        () => this.breaker.execute(() => this.search.searchProducts(query)),
+      );
+    } catch (error) {
+      return this.fallback(query, error);
+    }
+    return this.page(
+      await this.hydrate(hits.ids),
+      hits.total,
+      hits.facets,
+      query,
     );
   }
 
@@ -90,41 +98,64 @@ export class CatalogService {
     return similar.map((p) => PublicProductDto.from(p));
   }
 
-  private async execute(query: ProductSearchQuery): Promise<CatalogPageDto> {
-    if (query.categoryIds?.length === 0)
-      return this.page([], 0, {}, query, false);
-    try {
-      const result = await this.breaker.execute(() =>
-        this.search.searchProducts(query),
-      );
-      const items = await this.products.findLiveByIds(result.ids);
-      return this.page(items, result.total, result.facets, query, false);
-    } catch (error) {
-      this.metrics.searchDegraded.inc();
-      this.logger.warn(
-        { err: error, circuit: this.breaker.state },
-        'Search engine unavailable, serving catalog from the database',
-      );
-      const fallback = await this.products.searchFallback(query);
-      return this.page(
-        fallback.items,
-        fallback.total,
-        fallback.facets,
-        query,
-        true,
-      );
+  private async catalogKey(query: ProductSearchQuery): Promise<string> {
+    return CACHE_KEY.catalogQuery(
+      await this.cache.catalogGeneration(),
+      createHash('sha256').update(JSON.stringify(query)).digest('hex'),
+    );
+  }
+
+  private async hydrate(ids: readonly string[]): Promise<PublicProductDto[]> {
+    const cached = await this.cache.readMany<PublicProductDto>(
+      CACHE_NAME.PRODUCT,
+      ids.map((id) => CACHE_KEY.product(id)),
+    );
+    const byId = new Map<string, PublicProductDto>();
+    const missing: string[] = [];
+    for (const id of ids) {
+      const hit = cached.get(CACHE_KEY.product(id));
+      if (hit) byId.set(id, hit);
+      else missing.push(id);
     }
+    const loaded = (await this.products.findLiveByIds(missing)).map((p) =>
+      PublicProductDto.from(p),
+    );
+    await this.cache.writeMany(
+      loaded.map((dto) => [CACHE_KEY.product(dto.id), dto] as const),
+      CACHE_TTL_SECONDS.PRODUCT,
+    );
+    for (const dto of loaded) byId.set(dto.id, dto);
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  private async fallback(
+    query: ProductSearchQuery,
+    error: unknown,
+  ): Promise<CatalogPageDto> {
+    this.metrics.searchDegraded.inc();
+    this.logger.warn(
+      { err: error, circuit: this.breaker.state },
+      'Search engine unavailable, serving catalog from the database',
+    );
+    const fallback = await this.products.searchFallback(query);
+    return this.page(
+      fallback.items.map((p) => PublicProductDto.from(p)),
+      fallback.total,
+      fallback.facets,
+      query,
+      true,
+    );
   }
 
   private page(
-    items: ProductWithDetails[],
+    items: PublicProductDto[],
     total: number,
     facets: FacetDistribution,
     query: ProductSearchQuery,
-    degraded: boolean,
+    degraded = false,
   ): CatalogPageDto {
     return {
-      items: items.map((p) => PublicProductDto.from(p)),
+      items,
       meta: { total, limit: query.limit, offset: query.offset },
       facets: normalizeFacets(facets),
       degraded,

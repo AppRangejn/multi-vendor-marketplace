@@ -37,23 +37,67 @@ export class CacheService {
     await this.safely('delete', () => this.redis.del(...keys));
   }
 
+  async readMany<T>(
+    name: string,
+    keys: readonly string[],
+  ): Promise<Map<string, T>> {
+    const found = new Map<string, T>();
+    if (keys.length === 0) return found;
+    try {
+      const raws = await this.redis.mget(...keys);
+      raws.forEach((raw, index) => {
+        this.count(name, raw === null ? CACHE_RESULT.MISS : CACHE_RESULT.HIT);
+        if (raw !== null) found.set(keys[index], JSON.parse(raw) as T);
+      });
+    } catch (error) {
+      this.count(name, CACHE_RESULT.ERROR);
+      this.logger.warn({ err: error }, 'Cache read failed, falling back');
+    }
+    return found;
+  }
+
+  async writeMany(
+    entries: readonly (readonly [string, unknown])[],
+    ttlSeconds: number,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    await this.safely('write', () => {
+      const pipeline = this.redis.pipeline();
+      for (const [key, value] of entries) {
+        pipeline.set(key, JSON.stringify(value), 'EX', ttlSeconds);
+      }
+      return pipeline.exec();
+    });
+  }
+
   async invalidateProduct(productId: string): Promise<void> {
     await this.invalidateProducts([productId]);
   }
 
   async invalidateProducts(productIds: readonly string[]): Promise<void> {
-    if (productIds.length === 0) return;
-    await this.evictProducts(productIds);
-    await this.bumpCatalogGeneration();
-  }
-
-  async evictProducts(productIds: readonly string[]): Promise<void> {
     await this.delete(...productIds.map((id) => CACHE_KEY.product(id)));
   }
 
   async invalidateCategories(): Promise<void> {
     await this.delete(CACHE_KEY.categories);
-    await this.bumpCatalogGeneration();
+  }
+
+  async searchFingerprints(
+    ids: readonly string[],
+  ): Promise<(string | null)[] | undefined> {
+    if (ids.length === 0) return [];
+    return this.safely('fingerprints', () =>
+      this.redis.hmget(CACHE_KEY.searchFingerprints, ...ids),
+    );
+  }
+
+  async storeSearchFingerprints(
+    fingerprints: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    if (Object.keys(fingerprints).length === 0) return;
+    await this.safely('fingerprints', () =>
+      this.redis.hset(CACHE_KEY.searchFingerprints, fingerprints),
+    );
   }
 
   async catalogGeneration(): Promise<number> {

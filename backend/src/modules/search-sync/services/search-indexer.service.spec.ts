@@ -26,7 +26,7 @@ const row = (id: string, status = 'ACTIVE') =>
     ratingAvg: 0,
     ratingCount: 0,
     version: 1,
-    createdAt: new Date(),
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
     auction: null,
   }) as unknown as ProductWithDetails;
 
@@ -44,9 +44,19 @@ function setup() {
       (_keys: string[], _ttl: number, work: () => Promise<unknown>) => work(),
     ),
   };
+  const fingerprints = new Map<string, string>();
   const cache = {
-    evictProducts: vi.fn().mockResolvedValue(undefined),
+    invalidateProducts: vi.fn().mockResolvedValue(undefined),
     bumpCatalogGeneration: vi.fn().mockResolvedValue(undefined),
+    searchFingerprints: vi.fn((ids: string[]) =>
+      Promise.resolve(ids.map((id) => fingerprints.get(id) ?? null)),
+    ),
+    storeSearchFingerprints: vi.fn((entries: Record<string, string>) => {
+      for (const [id, value] of Object.entries(entries)) {
+        fingerprints.set(id, value);
+      }
+      return Promise.resolve();
+    }),
   };
   const indexer = new SearchIndexerService(
     search as unknown as SearchEngine,
@@ -55,7 +65,7 @@ function setup() {
     locks as unknown as RedisLockService,
     cache as unknown as CacheService,
   );
-  return { indexer, search, products, locks, cache };
+  return { indexer, search, products, locks, cache, fingerprints };
 }
 
 describe('SearchIndexerService', () => {
@@ -102,7 +112,7 @@ describe('SearchIndexerService', () => {
       order.push('index');
       return Promise.resolve();
     });
-    cache.evictProducts.mockImplementation(() => {
+    cache.invalidateProducts.mockImplementation(() => {
       order.push('evict');
       return Promise.resolve();
     });
@@ -114,7 +124,7 @@ describe('SearchIndexerService', () => {
     await indexer.syncProducts(['live']);
 
     expect(order).toEqual(['index', 'evict', 'bump']);
-    expect(cache.evictProducts).toHaveBeenCalledWith(['live']);
+    expect(cache.invalidateProducts).toHaveBeenCalledWith(['live']);
   });
 
   it('evicts product pages per chunk but bumps the catalog generation once', async () => {
@@ -124,9 +134,9 @@ describe('SearchIndexerService', () => {
 
     await indexer.syncProducts(ids);
 
-    expect(cache.evictProducts).toHaveBeenCalledTimes(3);
+    expect(cache.invalidateProducts).toHaveBeenCalledTimes(3);
     expect(
-      cache.evictProducts.mock.calls.map(([chunk]) => chunk.length),
+      cache.invalidateProducts.mock.calls.map(([chunk]) => chunk.length),
     ).toEqual([100, 100, 50]);
     expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
   });
@@ -140,8 +150,51 @@ describe('SearchIndexerService', () => {
     const ids = Array.from({ length: 150 }, (_, index) => `p${index}`);
 
     await expect(indexer.syncProducts(ids)).rejects.toThrow('meili down');
-    expect(cache.evictProducts).toHaveBeenCalledTimes(1);
+    expect(cache.invalidateProducts).toHaveBeenCalledTimes(1);
     expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the catalog bump when only fields outside the index changed', async () => {
+    const { indexer, products, cache } = setup();
+    products.findManyByIds.mockResolvedValue([row('live')]);
+    await indexer.syncProducts(['live']);
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
+
+    products.findManyByIds.mockResolvedValue([
+      { ...row('live'), stock: 7, version: 2 },
+    ]);
+    await indexer.syncProducts(['live']);
+    expect(cache.invalidateProducts).toHaveBeenCalledTimes(2);
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it('bumps the catalog when a product sells out, changes price or leaves the index', async () => {
+    const { indexer, products, cache } = setup();
+    products.findManyByIds.mockResolvedValue([row('live')]);
+    await indexer.syncProducts(['live']);
+
+    for (const next of [
+      [{ ...row('live'), stock: 0 }],
+      [{ ...row('live'), stock: 0, price: 200 }],
+      [],
+    ]) {
+      products.findManyByIds.mockResolvedValue(next);
+      await indexer.syncProducts(['live']);
+    }
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(4);
+
+    await indexer.syncProducts(['live']);
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(4);
+  });
+
+  it('bumps when the previous fingerprints cannot be read', async () => {
+    const { indexer, products, cache } = setup();
+    products.findManyByIds.mockResolvedValue([row('live')]);
+    await indexer.syncProducts(['live']);
+    cache.searchFingerprints.mockResolvedValueOnce(undefined as never);
+
+    await indexer.syncProducts(['live']);
+    expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(2);
   });
 
   it('does not touch the cache when nothing was written', async () => {
@@ -151,7 +204,7 @@ describe('SearchIndexerService', () => {
 
     await expect(indexer.syncProducts(['live'])).rejects.toThrow('meili down');
     await indexer.syncProducts([]);
-    expect(cache.evictProducts).not.toHaveBeenCalled();
+    expect(cache.invalidateProducts).not.toHaveBeenCalled();
     expect(cache.bumpCatalogGeneration).not.toHaveBeenCalled();
   });
 
@@ -177,7 +230,11 @@ describe('SearchIndexerService', () => {
     products.findManyByIds.mockResolvedValue([]);
 
     await expect(indexer.reindexAll()).resolves.toBe(2);
-    expect(cache.evictProducts).toHaveBeenCalledTimes(2);
+    expect(cache.storeSearchFingerprints).toHaveBeenCalledWith({
+      a: expect.any(String),
+      b: expect.any(String),
+    });
+    expect(cache.invalidateProducts).toHaveBeenCalledTimes(2);
     expect(cache.bumpCatalogGeneration).toHaveBeenCalledTimes(1);
   });
 });

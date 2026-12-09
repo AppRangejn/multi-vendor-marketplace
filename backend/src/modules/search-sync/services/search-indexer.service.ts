@@ -16,7 +16,12 @@ import type { SearchEngine } from '#infrastructure/search/search-engine.port.js'
 import { CategoriesRepository } from '#modules/categories/repositories/categories.repository.js';
 import { CategoryTree } from '#modules/categories/services/category-tree.js';
 import { ProductsRepository } from '#modules/products/repositories/products.repository.js';
-import { isIndexable, toSearchDocument } from './product-document.js';
+import {
+  ABSENT_FINGERPRINT,
+  isIndexable,
+  searchFingerprint,
+  toSearchDocument,
+} from './product-document.js';
 
 const SYNC_CHUNK = 100;
 const LOCK_RETRIES = 5;
@@ -24,7 +29,7 @@ const LOCK_RETRY_DELAY_MS = 200;
 const REINDEX_LOCK_TTL_MS = 10 * 60_000;
 
 interface SyncProgress {
-  written: boolean;
+  changed: boolean;
 }
 
 @Injectable()
@@ -40,11 +45,11 @@ export class SearchIndexerService {
   ) {}
 
   async syncProducts(ids: readonly string[]): Promise<void> {
-    const progress: SyncProgress = { written: false };
+    const progress: SyncProgress = { changed: false };
     try {
       await this.syncChunks(ids, progress);
     } finally {
-      if (progress.written) await this.cache.bumpCatalogGeneration();
+      if (progress.changed) await this.cache.bumpCatalogGeneration();
     }
   }
 
@@ -95,8 +100,17 @@ export class SearchIndexerService {
           SEARCH_LIMITS.REINDEX_BATCH_SIZE,
         );
         if (batch.length === 0) break;
-        await writer.upsert(
-          batch.map((product) => toSearchDocument(product, tree)),
+        const documents = batch.map((product) =>
+          toSearchDocument(product, tree),
+        );
+        await writer.upsert(documents);
+        await this.cache.storeSearchFingerprints(
+          Object.fromEntries(
+            documents.map((document) => [
+              document.id,
+              searchFingerprint(document),
+            ]),
+          ),
         );
         indexed += batch.length;
         afterId = batch[batch.length - 1].id;
@@ -106,7 +120,7 @@ export class SearchIndexerService {
     try {
       await this.syncChunks(
         await this.products.findIdsChangedSince(startedAt),
-        { written: false },
+        { changed: false },
       );
     } finally {
       await this.cache.bumpCatalogGeneration();
@@ -120,21 +134,22 @@ export class SearchIndexerService {
   ): Promise<void> {
     const unique = [...new Set(ids)];
     for (let i = 0; i < unique.length; i += SYNC_CHUNK) {
-      await this.syncChunk(unique.slice(i, i + SYNC_CHUNK));
-      progress.written = true;
+      if (await this.syncChunk(unique.slice(i, i + SYNC_CHUNK))) {
+        progress.changed = true;
+      }
     }
   }
 
-  private async syncChunk(ids: string[]): Promise<void> {
+  private async syncChunk(ids: string[]): Promise<boolean> {
     for (let attempt = 1; ; attempt++) {
       try {
-        await this.locks.withLocks(
+        const changed = await this.locks.withLocks(
           ids.map((id) => LOCK_KEY.searchProduct(id)),
           SEARCH_LIMITS.INDEX_LOCK_TTL_MS,
           () => this.writeChunk(ids),
         );
-        await this.cache.evictProducts(ids);
-        return;
+        await this.cache.invalidateProducts(ids);
+        return changed;
       } catch (error) {
         if (
           !(error instanceof LockUnavailableError) ||
@@ -147,18 +162,31 @@ export class SearchIndexerService {
     }
   }
 
-  private async writeChunk(ids: string[]): Promise<void> {
-    const [rows, categories] = await Promise.all([
+  private async writeChunk(ids: string[]): Promise<boolean> {
+    const [rows, categories, previous] = await Promise.all([
       this.products.findManyByIds(ids),
       this.categories.findAll(),
+      this.cache.searchFingerprints(ids),
     ]);
     const tree = new CategoryTree(categories);
-    const live = rows.filter(isIndexable);
-    const liveIds = new Set(live.map((product) => product.id));
-
-    await this.search.upsertProducts(
-      live.map((product) => toSearchDocument(product, tree)),
+    const documents = rows
+      .filter(isIndexable)
+      .map((product) => toSearchDocument(product, tree));
+    const fingerprints: Record<string, string> = Object.fromEntries(
+      ids.map((id) => [id, ABSENT_FINGERPRINT]),
     );
-    await this.search.deleteProducts(ids.filter((id) => !liveIds.has(id)));
+    for (const document of documents) {
+      fingerprints[document.id] = searchFingerprint(document);
+    }
+
+    await this.search.upsertProducts(documents);
+    await this.search.deleteProducts(
+      ids.filter((id) => fingerprints[id] === ABSENT_FINGERPRINT),
+    );
+    await this.cache.storeSearchFingerprints(fingerprints);
+    return (
+      previous === undefined ||
+      ids.some((id, index) => previous[index] !== fingerprints[id])
+    );
   }
 }
