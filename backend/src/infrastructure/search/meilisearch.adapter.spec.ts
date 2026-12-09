@@ -1,4 +1,4 @@
-import { buildProductFilter } from './meilisearch.adapter.js';
+import { buildProductFilter, searchWindow } from './meilisearch.adapter.js';
 
 describe('buildProductFilter', () => {
   it('combines every filter with AND and categories with OR', () => {
@@ -47,5 +47,25 @@ describe('buildProductFilter', () => {
         offset: 0,
       }),
     ).toEqual(['sellerId = "a\\"b"']);
+  });
+});
+
+describe('searchWindow', () => {
+  it('asks for an exact page when the offset falls on a page boundary', () => {
+    expect(searchWindow({ limit: 20, offset: 0 })).toEqual({
+      page: 1,
+      hitsPerPage: 20,
+    });
+    expect(searchWindow({ limit: 20, offset: 1_980 })).toEqual({
+      page: 100,
+      hitsPerPage: 20,
+    });
+  });
+
+  it('keeps raw offset paging for unaligned offsets', () => {
+    expect(searchWindow({ limit: 20, offset: 5 })).toEqual({
+      limit: 20,
+      offset: 5,
+    });
   });
 });

@@ -26,6 +26,17 @@ const toBoolean = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
 
 export class CatalogQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: SEARCH_LIMITS.MAX_TOTAL_HITS - 1,
+    default: 0,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Max(SEARCH_LIMITS.MAX_TOTAL_HITS - 1)
+  declare offset: number;
+
   @ApiPropertyOptional({ maxLength: SEARCH_LIMITS.QUERY_MAX_LENGTH })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>

@@ -45,6 +45,14 @@ export function buildProductFilter(query: ProductSearchQuery): string[] {
   return filter;
 }
 
+export const searchWindow = ({
+  limit,
+  offset,
+}: Pick<ProductSearchQuery, 'limit' | 'offset'>) =>
+  offset % limit === 0
+    ? { page: offset / limit + 1, hitsPerPage: limit }
+    : { limit, offset };
+
 @Injectable()
 export class MeilisearchAdapter implements SearchEngine {
   private readonly client: Meilisearch;
@@ -94,12 +102,14 @@ export class MeilisearchAdapter implements SearchEngine {
       sort: SORT_RULES[query.sort],
       facets: [...PRODUCT_SEARCH_ATTRIBUTES.FACETS],
       attributesToRetrieve: ['id'],
-      limit: query.limit,
-      offset: query.offset,
+      ...searchWindow(query),
     });
     return {
       ids: response.hits.map((hit) => String(hit.id)),
-      total: response.estimatedTotalHits ?? response.hits.length,
+      total:
+        'totalHits' in response && typeof response.totalHits === 'number'
+          ? response.totalHits
+          : (response.estimatedTotalHits ?? response.hits.length),
       facets: response.facetDistribution ?? {},
     };
   }
@@ -153,6 +163,7 @@ export class MeilisearchAdapter implements SearchEngine {
           ]),
         ],
         sortableAttributes: [...PRODUCT_SEARCH_ATTRIBUTES.SORTABLE],
+        pagination: { maxTotalHits: SEARCH_LIMITS.MAX_TOTAL_HITS },
       }),
     );
   }

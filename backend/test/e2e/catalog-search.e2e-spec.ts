@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
 import type { Redis } from 'ioredis';
@@ -284,6 +285,45 @@ describe('Catalog search, fallback & cache (e2e)', () => {
 
     expect(await generationNow()).toBe(generation + 1);
     expect(filmIn(await browse(qs)).price).toBe(55_000);
+  });
+
+  it('pages exactly past the first thousand hits', async () => {
+    const engine = app.get<SearchEngine>(DI_TOKEN.SEARCH_ENGINE);
+    const sellerId = randomUUID();
+    const documents = Array.from({ length: 1_030 }, (_, index) => ({
+      id: randomUUID(),
+      title: `Bulk item ${index}`,
+      description: '',
+      type: 'FIXED_PRICE' as const,
+      categoryId: category.cameras,
+      categoryName: 'Cameras',
+      categoryPath: [category.cameras],
+      sellerId,
+      sellerName: 'bulk',
+      price: 1_000 + index,
+      rating: 0,
+      ratingCount: 0,
+      inStock: true,
+      createdAt: index,
+      version: 1,
+    }));
+    await engine.ensureProductIndex();
+    await engine.upsertProducts(documents);
+    try {
+      const page = { sellerId, sort: 'price_asc', limit: 20 } as const;
+      const last = await engine.searchProducts({ ...page, offset: 1_020 });
+      expect(last.total).toBe(1_030);
+      expect(last.ids).toEqual(documents.slice(1_020).map((d) => d.id));
+
+      const unaligned = await engine.searchProducts({ ...page, offset: 1_025 });
+      expect(unaligned.ids).toHaveLength(5);
+
+      const body = await browse(`sellerId=${sellerId}&offset=1020&limit=20`);
+      expect(body.meta.total).toBe(1_030);
+      await http().get('/api/v1/products?offset=10000').expect(400);
+    } finally {
+      await engine.deleteProducts(documents.map((d) => d.id));
+    }
   });
 
   it('lets admins trigger a zero-downtime full reindex', async () => {
