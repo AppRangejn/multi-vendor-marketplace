@@ -1,4 +1,11 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  type RouteObject,
+} from 'react-router';
+import { PageLoader } from '@/components/feedback/PageLoader';
+import { NewSellerOrderToast } from '@/components/seller/NewSellerOrderToast';
 import { ROLE } from '@/constants/roles';
 import { ROUTES } from '@/constants/routes';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -6,10 +13,6 @@ import {
   type DashboardNavItem,
   DashboardLayout,
 } from '@/layouts/DashboardLayout';
-import { DisputesPage } from '@/pages/account/DisputesPage';
-import { OrderDetailsPage } from '@/pages/account/OrderDetailsPage';
-import { OrdersPage } from '@/pages/account/OrdersPage';
-import { ProfilePage } from '@/pages/account/ProfilePage';
 import { MainLayout } from '@/layouts/MainLayout';
 import { RootLayout } from '@/layouts/RootLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -17,26 +20,11 @@ import { OAuthCallbackPage } from '@/pages/auth/OAuthCallbackPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { CartPage } from '@/pages/cart/CartPage';
 import { CheckoutSuccessPage } from '@/pages/cart/CheckoutSuccessPage';
-import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { CatalogPage } from '@/pages/catalog/CatalogPage';
+import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { ProductPage } from '@/pages/product/ProductPage';
-import { AdminAnalyticsPage } from '@/pages/admin/AdminAnalyticsPage';
-import { AdminCategoriesPage } from '@/pages/admin/AdminCategoriesPage';
-import { AdminDisputePage } from '@/pages/admin/AdminDisputePage';
-import { AdminDisputesPage } from '@/pages/admin/AdminDisputesPage';
-import { AdminProductsPage } from '@/pages/admin/AdminProductsPage';
-import { AdminSellersPage } from '@/pages/admin/AdminSellersPage';
-import { ProductFormPage } from '@/pages/seller/ProductFormPage';
-import { SellerApplyPage } from '@/pages/seller/SellerApplyPage';
-import { SellerAuctionsPage } from '@/pages/seller/SellerAuctionsPage';
-import { SellerDashboardPage } from '@/pages/seller/SellerDashboardPage';
-import { SellerDisputesPage } from '@/pages/seller/SellerDisputesPage';
-import { SellerFinancePage } from '@/pages/seller/SellerFinancePage';
-import { SellerOrderPage } from '@/pages/seller/SellerOrderPage';
-import { SellerOrdersPage } from '@/pages/seller/SellerOrdersPage';
-import { SellerProductsPage } from '@/pages/seller/SellerProductsPage';
-import { NewSellerOrderToast } from '@/components/seller/NewSellerOrderToast';
 import { GuestOnly } from './GuestOnly';
+import { lazyPage } from './lazy-page';
 import { RequireAuth } from './RequireAuth';
 
 const ACCOUNT_NAV: DashboardNavItem[] = [
@@ -65,6 +53,7 @@ const SELLER_NAV: DashboardNavItem[] = [
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
+    hydrateFallbackElement: <PageLoader />,
     children: [
       {
         element: <MainLayout />,
@@ -117,39 +106,59 @@ export const routes: RouteObject[] = [
                 element: <Navigate to={ROUTES.ACCOUNT_ORDERS} replace />,
               },
               {
-                path: ROUTES.ACCOUNT_ORDERS,
                 element: (
                   <RequireAuth roles={[ROLE.CUSTOMER]}>
-                    <OrdersPage />
+                    <Outlet />
                   </RequireAuth>
                 ),
+                children: [
+                  {
+                    path: ROUTES.ACCOUNT_ORDERS,
+                    lazy: lazyPage(
+                      () => import('@/pages/account/OrdersPage'),
+                      (module) => module.OrdersPage,
+                    ),
+                  },
+                  {
+                    path: ROUTES.ACCOUNT_ORDER,
+                    lazy: lazyPage(
+                      () => import('@/pages/account/OrderDetailsPage'),
+                      (module) => module.OrderDetailsPage,
+                    ),
+                  },
+                  {
+                    path: ROUTES.ACCOUNT_DISPUTES,
+                    lazy: lazyPage(
+                      () => import('@/pages/account/DisputesPage'),
+                      (module) => module.DisputesPage,
+                    ),
+                  },
+                ],
               },
               {
-                path: ROUTES.ACCOUNT_ORDER,
-                element: (
-                  <RequireAuth roles={[ROLE.CUSTOMER]}>
-                    <OrderDetailsPage />
-                  </RequireAuth>
+                path: ROUTES.ACCOUNT_PROFILE,
+                lazy: lazyPage(
+                  () => import('@/pages/account/ProfilePage'),
+                  (module) => module.ProfilePage,
                 ),
               },
-              {
-                path: ROUTES.ACCOUNT_DISPUTES,
-                element: (
-                  <RequireAuth roles={[ROLE.CUSTOMER]}>
-                    <DisputesPage />
-                  </RequireAuth>
-                ),
-              },
-              { path: ROUTES.ACCOUNT_PROFILE, element: <ProfilePage /> },
             ],
           },
           {
-            path: ROUTES.SELLER_APPLY,
             element: (
               <RequireAuth>
-                <SellerApplyPage />
+                <Outlet />
               </RequireAuth>
             ),
+            children: [
+              {
+                path: ROUTES.SELLER_APPLY,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerApplyPage'),
+                  (module) => module.SellerApplyPage,
+                ),
+              },
+            ],
           },
           {
             path: ROUTES.SELLER,
@@ -166,18 +175,69 @@ export const routes: RouteObject[] = [
               </RequireAuth>
             ),
             children: [
-              { index: true, element: <SellerDashboardPage /> },
-              { path: ROUTES.SELLER_PRODUCTS, element: <SellerProductsPage /> },
-              { path: ROUTES.SELLER_PRODUCT_NEW, element: <ProductFormPage /> },
+              {
+                index: true,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerDashboardPage'),
+                  (module) => module.SellerDashboardPage,
+                ),
+              },
+              {
+                path: ROUTES.SELLER_PRODUCTS,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerProductsPage'),
+                  (module) => module.SellerProductsPage,
+                ),
+              },
+              {
+                path: ROUTES.SELLER_PRODUCT_NEW,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/ProductFormPage'),
+                  (module) => module.ProductFormPage,
+                ),
+              },
               {
                 path: ROUTES.SELLER_PRODUCT_EDIT,
-                element: <ProductFormPage />,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/ProductFormPage'),
+                  (module) => module.ProductFormPage,
+                ),
               },
-              { path: ROUTES.SELLER_AUCTIONS, element: <SellerAuctionsPage /> },
-              { path: ROUTES.SELLER_ORDERS, element: <SellerOrdersPage /> },
-              { path: ROUTES.SELLER_ORDER, element: <SellerOrderPage /> },
-              { path: ROUTES.SELLER_DISPUTES, element: <SellerDisputesPage /> },
-              { path: ROUTES.SELLER_FINANCE, element: <SellerFinancePage /> },
+              {
+                path: ROUTES.SELLER_AUCTIONS,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerAuctionsPage'),
+                  (module) => module.SellerAuctionsPage,
+                ),
+              },
+              {
+                path: ROUTES.SELLER_ORDERS,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerOrdersPage'),
+                  (module) => module.SellerOrdersPage,
+                ),
+              },
+              {
+                path: ROUTES.SELLER_ORDER,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerOrderPage'),
+                  (module) => module.SellerOrderPage,
+                ),
+              },
+              {
+                path: ROUTES.SELLER_DISPUTES,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerDisputesPage'),
+                  (module) => module.SellerDisputesPage,
+                ),
+              },
+              {
+                path: ROUTES.SELLER_FINANCE,
+                lazy: lazyPage(
+                  () => import('@/pages/seller/SellerFinancePage'),
+                  (module) => module.SellerFinancePage,
+                ),
+              },
             ],
           },
           {
@@ -188,15 +248,48 @@ export const routes: RouteObject[] = [
               </RequireAuth>
             ),
             children: [
-              { index: true, element: <AdminAnalyticsPage /> },
-              { path: ROUTES.ADMIN_SELLERS, element: <AdminSellersPage /> },
-              { path: ROUTES.ADMIN_PRODUCTS, element: <AdminProductsPage /> },
+              {
+                index: true,
+                lazy: lazyPage(
+                  () => import('@/pages/admin/AdminAnalyticsPage'),
+                  (module) => module.AdminAnalyticsPage,
+                ),
+              },
+              {
+                path: ROUTES.ADMIN_SELLERS,
+                lazy: lazyPage(
+                  () => import('@/pages/admin/AdminSellersPage'),
+                  (module) => module.AdminSellersPage,
+                ),
+              },
+              {
+                path: ROUTES.ADMIN_PRODUCTS,
+                lazy: lazyPage(
+                  () => import('@/pages/admin/AdminProductsPage'),
+                  (module) => module.AdminProductsPage,
+                ),
+              },
               {
                 path: ROUTES.ADMIN_CATEGORIES,
-                element: <AdminCategoriesPage />,
+                lazy: lazyPage(
+                  () => import('@/pages/admin/AdminCategoriesPage'),
+                  (module) => module.AdminCategoriesPage,
+                ),
               },
-              { path: ROUTES.ADMIN_DISPUTES, element: <AdminDisputesPage /> },
-              { path: ROUTES.ADMIN_DISPUTE, element: <AdminDisputePage /> },
+              {
+                path: ROUTES.ADMIN_DISPUTES,
+                lazy: lazyPage(
+                  () => import('@/pages/admin/AdminDisputesPage'),
+                  (module) => module.AdminDisputesPage,
+                ),
+              },
+              {
+                path: ROUTES.ADMIN_DISPUTE,
+                lazy: lazyPage(
+                  () => import('@/pages/admin/AdminDisputePage'),
+                  (module) => module.AdminDisputePage,
+                ),
+              },
             ],
           },
           { path: '*', element: <NotFoundPage /> },

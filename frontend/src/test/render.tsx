@@ -12,7 +12,7 @@ import { theme } from '@/theme';
 interface ProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
   preloadedState?: Partial<RootState>;
   store?: AppStore;
-  route?: string;
+  route?: string | { pathname: string; state?: unknown };
   realtime?: RealtimeClient | null;
 }
 
