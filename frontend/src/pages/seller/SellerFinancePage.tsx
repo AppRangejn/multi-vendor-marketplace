@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { QueryError } from '@/components/feedback/QueryError';
 import { StatusChip } from '@/components/orders/StatusChip';
-import { StatCard, StatGrid } from '@/components/seller/StatCard';
+import { StatCard, StatGrid } from '@/components/analytics/StatCard';
 import { sellerOrderPath } from '@/constants/routes';
 import {
   LEDGER_ENTRY_LABEL,

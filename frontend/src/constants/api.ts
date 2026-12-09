@@ -25,6 +25,8 @@ export const API_TAG = {
   SELLER_APPLICATION: 'SellerApplication',
   FINANCE: 'Finance',
   ANALYTICS: 'Analytics',
+  SELLER_APPLICATIONS: 'SellerApplications',
+  MODERATION: 'Moderation',
 } as const;
 
 export const API_TAG_TYPES = Object.values(API_TAG);

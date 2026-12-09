@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenCategories } from './categories';
+import { descendantIds, flattenCategories } from './categories';
 
 describe('flattenCategories', () => {
   it('lists every category depth-first with its depth', () => {
@@ -20,5 +20,27 @@ describe('flattenCategories', () => {
       { id: 'chairs', name: 'chairs', depth: 1 },
       { id: 'garden', name: 'garden', depth: 0 },
     ]);
+  });
+});
+
+describe('descendantIds', () => {
+  it('collects the node and everything below it', () => {
+    const leaf = { id: 'c', name: 'c', slug: 'c', parentId: 'b', children: [] };
+    const middle = {
+      id: 'b',
+      name: 'b',
+      slug: 'b',
+      parentId: 'a',
+      children: [leaf],
+    };
+    const root = {
+      id: 'a',
+      name: 'a',
+      slug: 'a',
+      parentId: null,
+      children: [middle],
+    };
+    expect([...descendantIds(root)]).toEqual(['a', 'b', 'c']);
+    expect([...descendantIds(leaf)]).toEqual(['c']);
   });
 });

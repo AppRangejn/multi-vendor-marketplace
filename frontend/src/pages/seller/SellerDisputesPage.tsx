@@ -41,7 +41,10 @@ export function SellerDisputesPage() {
           <DisputeCard
             key={dispute.id}
             dispute={dispute}
-            orderLink={sellerOrderPath(dispute.sellerOrderId)}
+            link={{
+              to: sellerOrderPath(dispute.sellerOrderId),
+              label: 'До замовлення',
+            }}
           />
         ))
       )}

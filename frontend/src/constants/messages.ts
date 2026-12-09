@@ -34,6 +34,12 @@ export const ERROR_CODE = {
   SELLER_APPLICATION_EXISTS: 'SELLER_APPLICATION_EXISTS',
   INVALID_STATUS_TRANSITION: 'INVALID_STATUS_TRANSITION',
   REFUND_EXCEEDS_QUANTITY: 'REFUND_EXCEEDS_QUANTITY',
+  SELF_MODERATION_FORBIDDEN: 'SELF_MODERATION_FORBIDDEN',
+  CATEGORY_SLUG_TAKEN: 'CATEGORY_SLUG_TAKEN',
+  CATEGORY_HAS_CHILDREN: 'CATEGORY_HAS_CHILDREN',
+  CATEGORY_HAS_PRODUCTS: 'CATEGORY_HAS_PRODUCTS',
+  CATEGORY_CYCLE: 'CATEGORY_CYCLE',
+  CATEGORY_TOO_DEEP: 'CATEGORY_TOO_DEEP',
 } as const;
 
 export const NETWORK_ERROR_MESSAGE =
@@ -86,6 +92,17 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'Цю дію не можна виконати в поточному статусі.',
   [ERROR_CODE.REFUND_EXCEEDS_QUANTITY]:
     'Не можна повернути більше, ніж було куплено.',
+  [ERROR_CODE.SELF_MODERATION_FORBIDDEN]:
+    'Не можна модерувати власну заявку чи товар.',
+  [ERROR_CODE.CATEGORY_SLUG_TAKEN]: 'Категорія з таким slug вже існує.',
+  [ERROR_CODE.CATEGORY_HAS_CHILDREN]:
+    'Спочатку видаліть або перенесіть підкатегорії.',
+  [ERROR_CODE.CATEGORY_HAS_PRODUCTS]:
+    'У категорії є товари, видалити її не можна.',
+  [ERROR_CODE.CATEGORY_CYCLE]:
+    'Категорію не можна вкласти в саму себе чи свою підкатегорію.',
+  [ERROR_CODE.CATEGORY_TOO_DEEP]:
+    'Максимальна вкладеність категорій — 3 рівні.',
   [ERROR_CODE.IDEMPOTENCY_KEY_REUSED]:
     'Запит уже обробляється. Спробуйте ще раз.',
 };
@@ -111,4 +128,7 @@ export const VALIDATION_MESSAGES = {
   maxDuration: 'Аукціон триває не довше 30 днів',
   tooShortText: (min: number) => `Мінімум ${min} символи`,
   PICK_ITEMS: 'Оберіть хоча б одну позицію',
+  SLUG: 'Лише малі латинські літери, цифри та дефіси',
+  DATE_RANGE: 'Дата початку пізніша за дату завершення',
+  maxPeriod: (days: number) => `Період не довший за ${days} днів`,
 } as const;

@@ -1,12 +1,4 @@
-type ChipColor =
-  | 'default'
-  | 'primary'
-  | 'secondary'
-  | 'success'
-  | 'warning'
-  | 'info'
-  | 'error';
-
+import type { ChipColor } from './chip';
 export const ORDER_STATUS = {
   PENDING_PAYMENT: 'PENDING_PAYMENT',
   PAYMENT_FAILED: 'PAYMENT_FAILED',

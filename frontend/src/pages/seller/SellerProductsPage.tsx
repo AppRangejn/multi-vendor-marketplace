@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { QueryError } from '@/components/feedback/QueryError';
 import { StatusChip } from '@/components/orders/StatusChip';
-import { ConfirmDialog } from '@/components/seller/ConfirmDialog';
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { PRODUCT_TYPE, PRODUCT_TYPE_LABEL } from '@/constants/catalog';
 import { ROUTES, productPath, sellerProductPath } from '@/constants/routes';
 import {

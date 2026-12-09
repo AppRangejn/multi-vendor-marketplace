@@ -20,6 +20,12 @@ import { CheckoutSuccessPage } from '@/pages/cart/CheckoutSuccessPage';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { CatalogPage } from '@/pages/catalog/CatalogPage';
 import { ProductPage } from '@/pages/product/ProductPage';
+import { AdminAnalyticsPage } from '@/pages/admin/AdminAnalyticsPage';
+import { AdminCategoriesPage } from '@/pages/admin/AdminCategoriesPage';
+import { AdminDisputePage } from '@/pages/admin/AdminDisputePage';
+import { AdminDisputesPage } from '@/pages/admin/AdminDisputesPage';
+import { AdminProductsPage } from '@/pages/admin/AdminProductsPage';
+import { AdminSellersPage } from '@/pages/admin/AdminSellersPage';
 import { ProductFormPage } from '@/pages/seller/ProductFormPage';
 import { SellerApplyPage } from '@/pages/seller/SellerApplyPage';
 import { SellerAuctionsPage } from '@/pages/seller/SellerAuctionsPage';
@@ -37,6 +43,14 @@ const ACCOUNT_NAV: DashboardNavItem[] = [
   { to: ROUTES.ACCOUNT_ORDERS, label: 'Замовлення' },
   { to: ROUTES.ACCOUNT_DISPUTES, label: 'Спори' },
   { to: ROUTES.ACCOUNT_PROFILE, label: 'Профіль' },
+];
+
+const ADMIN_NAV: DashboardNavItem[] = [
+  { to: ROUTES.ADMIN, label: 'Аналітика', end: true },
+  { to: ROUTES.ADMIN_SELLERS, label: 'Продавці' },
+  { to: ROUTES.ADMIN_PRODUCTS, label: 'Товари' },
+  { to: ROUTES.ADMIN_CATEGORIES, label: 'Категорії' },
+  { to: ROUTES.ADMIN_DISPUTES, label: 'Спори' },
 ];
 
 const SELLER_NAV: DashboardNavItem[] = [
@@ -170,9 +184,20 @@ export const routes: RouteObject[] = [
             path: ROUTES.ADMIN,
             element: (
               <RequireAuth roles={[ROLE.ADMIN]}>
-                <DashboardLayout title="Адмін-панель" navItems={[]} />
+                <DashboardLayout title="Адмін-панель" navItems={ADMIN_NAV} />
               </RequireAuth>
             ),
+            children: [
+              { index: true, element: <AdminAnalyticsPage /> },
+              { path: ROUTES.ADMIN_SELLERS, element: <AdminSellersPage /> },
+              { path: ROUTES.ADMIN_PRODUCTS, element: <AdminProductsPage /> },
+              {
+                path: ROUTES.ADMIN_CATEGORIES,
+                element: <AdminCategoriesPage />,
+              },
+              { path: ROUTES.ADMIN_DISPUTES, element: <AdminDisputesPage /> },
+              { path: ROUTES.ADMIN_DISPUTE, element: <AdminDisputePage /> },
+            ],
           },
           { path: '*', element: <NotFoundPage /> },
         ],

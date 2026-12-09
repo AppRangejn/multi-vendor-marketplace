@@ -1,14 +1,6 @@
+import type { ChipColor } from './chip';
 import { AUCTION_STATUS, type AuctionStatus } from './auction';
 import { SELLER_ORDER_STATUS, type SellerOrderStatus } from './orders';
-
-type ChipColor =
-  | 'default'
-  | 'primary'
-  | 'secondary'
-  | 'success'
-  | 'warning'
-  | 'info'
-  | 'error';
 
 export const SELLER_APPLICATION_STATUS = {
   PENDING: 'PENDING',

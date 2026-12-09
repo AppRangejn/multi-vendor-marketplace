@@ -15,3 +15,11 @@ export function flattenCategories(
     ...flattenCategories(node.children, depth + 1),
   ]);
 }
+
+export function descendantIds(node: CategoryNode): Set<string> {
+  const ids = new Set<string>([node.id]);
+  for (const child of node.children) {
+    for (const id of descendantIds(child)) ids.add(id);
+  }
+  return ids;
+}

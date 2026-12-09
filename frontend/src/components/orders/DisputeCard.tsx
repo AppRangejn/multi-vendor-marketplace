@@ -16,10 +16,10 @@ import { formatMoney } from '@/utils/money';
 
 interface DisputeCardProps {
   dispute: Dispute;
-  orderLink: string;
+  link: { to: string; label: string };
 }
 
-export function DisputeCard({ dispute, orderLink }: DisputeCardProps) {
+export function DisputeCard({ dispute, link }: DisputeCardProps) {
   return (
     <Card variant="outlined">
       <CardContent>
@@ -49,8 +49,8 @@ export function DisputeCard({ dispute, orderLink }: DisputeCardProps) {
               {dispute.resolutionNote && ` · ${dispute.resolutionNote}`}
             </Typography>
           )}
-          <Link component={RouterLink} to={orderLink}>
-            До замовлення
+          <Link component={RouterLink} to={link.to}>
+            {link.label}
           </Link>
         </Stack>
       </CardContent>

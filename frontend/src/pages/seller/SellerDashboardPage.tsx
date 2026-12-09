@@ -9,9 +9,9 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router';
 import { QueryError } from '@/components/feedback/QueryError';
-import { ChangeBadge } from '@/components/seller/ChangeBadge';
-import { SalesChart } from '@/components/seller/SalesChart';
-import { StatCard, StatGrid } from '@/components/seller/StatCard';
+import { ChangeBadge } from '@/components/analytics/ChangeBadge';
+import { SalesChart } from '@/components/analytics/SalesChart';
+import { StatCard, StatGrid } from '@/components/analytics/StatCard';
 import {
   SELLER_ORDER_STATUS_LABEL,
   type SellerOrderStatus,
