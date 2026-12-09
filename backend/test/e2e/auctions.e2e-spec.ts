@@ -357,6 +357,60 @@ describe('Auctions & bidding (e2e)', () => {
     expect(product.stock).toBe(1);
   });
 
+  it('returns the lot to the seller when the winning sub-order is cancelled', async () => {
+    const id = await publishLot('clock');
+    await bid(bidders[4], id, START_PRICE).expect(201);
+    expect(await closeLot(id)).toMatchObject({ status: 'AWAITING_CHECKOUT' });
+    const order = (await checkout(bidders[4], id).expect(201))
+      .body as OrderBody;
+
+    await vi.waitFor(async () => {
+      const sold = await prisma.auction.findUniqueOrThrow({
+        where: { productId: id },
+        include: { product: true },
+      });
+      expect(sold.status).toBe('SOLD');
+      expect(sold.product.stock).toBe(0);
+    }, WAIT);
+
+    await http()
+      .post(`/api/v1/seller/orders/${order.sellerOrders[0].id}/cancel`)
+      .set(seller.auth)
+      .send({ reason: 'Lot turned out to be broken' })
+      .expect(200);
+
+    await vi.waitFor(async () => {
+      const returned = await prisma.auction.findUniqueOrThrow({
+        where: { productId: id },
+        include: { product: true },
+      });
+      expect(returned).toMatchObject({
+        status: 'UNSOLD',
+        winnerId: null,
+        checkoutDeadline: null,
+      });
+      expect(returned.product.stock).toBe(1);
+    }, WAIT);
+    const unsold = await prisma.outboxEvent.findFirstOrThrow({
+      where: { aggregateId: id, eventType: 'auction.unsold' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(unsold.payload).toMatchObject({
+      reason: 'sale_cancelled',
+      previousWinnerId: bidders[4].id,
+    });
+
+    await checkout(bidders[4], id).expect(403);
+    await http()
+      .post(`/api/v1/seller/auctions/${id}/relist`)
+      .set(seller.auth)
+      .send({ endsAt: inMinutes(30) })
+      .expect(200)
+      .expect((res) =>
+        expect(res.body).toMatchObject({ status: 'ACTIVE', round: 2 }),
+      );
+  });
+
   it('relists the lot into a new round when the winner misses the checkout window', async () => {
     const id = await publishLot('lamp');
     await bid(bidders[2], id, START_PRICE).expect(201);

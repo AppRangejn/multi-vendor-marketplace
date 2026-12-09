@@ -62,6 +62,7 @@ export const EVENT_ROUTING: Readonly<
   'seller_order.status_changed': [QUEUE.NOTIFICATIONS],
   'seller_order.refunded': [
     QUEUE.PAYMENTS,
+    QUEUE.BIDDING,
     QUEUE.NOTIFICATIONS,
     QUEUE.ANALYTICS,
   ],

@@ -115,13 +115,11 @@ export class SellerOrdersService {
       let restockedProductIds: string[] = [];
       if (to === SELLER_ORDER_STATUS.CANCELLED) {
         restockedProductIds = await this.restock(updated, tx);
-        await this.refunds.apply(
-          tx,
-          updated,
-          remainingLines(updated),
-          REFUND_KIND.CANCELLATION,
-          reason ?? '',
-        );
+        await this.refunds.apply(tx, updated, remainingLines(updated), {
+          kind: REFUND_KIND.CANCELLATION,
+          reason: reason ?? '',
+          restocked: true,
+        });
       }
       const orderStatus = aggregateOrderStatus(
         await this.sellerOrders.statusesOf(updated.orderId, tx),

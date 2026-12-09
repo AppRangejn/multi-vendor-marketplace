@@ -101,6 +101,7 @@ export class AuctionsRepository {
       where: {
         productId,
         isAuctionWin: true,
+        refundedQuantity: 0,
         sellerOrder: { status: { notIn: [...SELLER_ORDER_CLOSED_STATUSES] } },
       },
     });

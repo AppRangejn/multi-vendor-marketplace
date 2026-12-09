@@ -30,6 +30,16 @@ export const AUCTION_RELISTABLE_STATUSES: readonly AuctionStatus[] = [
   AUCTION_STATUS.CHECKOUT_EXPIRED,
 ];
 
+export const AUCTION_RETURNABLE_STATUSES: readonly AuctionStatus[] = [
+  AUCTION_STATUS.AWAITING_CHECKOUT,
+  AUCTION_STATUS.SOLD,
+];
+
+export const AUCTION_UNSOLD_REASON = {
+  NO_BIDS: 'no_bids',
+  SALE_CANCELLED: 'sale_cancelled',
+} as const;
+
 export const BID_ACCEPTED = 'accepted';
 
 export const AUCTION_LOCKED_STATUSES: readonly AuctionStatus[] = [

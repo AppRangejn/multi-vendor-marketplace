@@ -60,6 +60,12 @@ export interface RefundRequest {
   restock?: boolean;
 }
 
+export interface AppliedRefundRequest {
+  kind: RefundKind;
+  reason: string;
+  restocked: boolean;
+}
+
 export const remainingLines = (
   sellerOrder: SellerOrderWithDetails,
 ): RefundLine[] =>
@@ -107,9 +113,9 @@ export class RefundsService {
     tx: PrismaTransactionClient,
     sellerOrder: SellerOrderWithDetails,
     lines: readonly RefundLine[],
-    kind: RefundKind,
-    reason: string,
+    request: AppliedRefundRequest,
   ): Promise<AppliedRefund> {
+    const { kind, reason, restocked } = request;
     if (lines.length === 0) {
       return { amount: 0, commissionAmount: sellerOrder.commissionAmount };
     }
@@ -157,6 +163,7 @@ export class RefundsService {
         customerId: sellerOrder.order.customerId,
         kind,
         reason,
+        restocked,
         amount,
         commissionAmount,
         commissionReversal: sellerOrder.commissionAmount - commissionAmount,
@@ -165,6 +172,7 @@ export class RefundsService {
           productId: line.item.productId,
           quantity: line.quantity,
           amount: line.item.unitPrice * line.quantity,
+          isAuctionWin: line.item.isAuctionWin,
         })),
       },
     });
@@ -215,13 +223,13 @@ export class RefundsService {
     request: RefundRequest,
   ): Promise<RefundOutcome> {
     this.assertRefundable(current);
-    const { amount } = await this.apply(
-      tx,
-      current,
-      lines,
-      request.kind,
-      request.reason,
-    );
+    const shouldRestock =
+      SELLER_CANCELLABLE_STATUSES.includes(current.status) || !!request.restock;
+    const { amount } = await this.apply(tx, current, lines, {
+      kind: request.kind,
+      reason: request.reason,
+      restocked: shouldRestock,
+    });
     const fullyRefunded = current.refundedAmount + amount === current.subtotal;
     if (fullyRefunded) {
       assertSellerOrderTransition(current.status, SELLER_ORDER_STATUS.REFUNDED);
@@ -238,8 +246,6 @@ export class RefundsService {
       );
     }
 
-    const shouldRestock =
-      SELLER_CANCELLABLE_STATUSES.includes(current.status) || !!request.restock;
     const restockedProductIds = shouldRestock
       ? await this.stock.release(
           tx,

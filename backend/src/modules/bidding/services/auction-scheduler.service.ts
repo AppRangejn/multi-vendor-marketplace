@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   AUCTION_LOT_STOCK,
+  AUCTION_RETURNABLE_STATUSES,
   AUCTION_RULES,
   AUCTION_STATUS,
+  AUCTION_UNSOLD_REASON,
   DOMAIN_EVENT,
   PRODUCT_STATUS,
 } from '#common/constants/index.js';
@@ -77,6 +79,13 @@ export class AuctionSchedulerService {
   async markSold(tx: PrismaTransactionClient, productId: string) {
     const locked = await this.auctions.lock(productId, tx);
     if (locked?.auction.status !== AUCTION_STATUS.AWAITING_CHECKOUT) return;
+    if (!(await this.auctions.hasOpenWinOrder(productId, tx))) {
+      this.logger.warn(
+        { productId },
+        'Winning order was closed before the sale was booked, lot stays unsold',
+      );
+      return;
+    }
     await this.auctions.update(productId, { status: AUCTION_STATUS.SOLD }, tx);
     const [product] = await tx.product.updateManyAndReturn({
       where: { id: productId, stock: { gt: 0 } },
@@ -88,6 +97,53 @@ export class AuctionSchedulerService {
       ]);
     }
     this.logger.log({ productId }, 'Auction lot sold');
+  }
+
+  async returnLot(tx: PrismaTransactionClient, productId: string) {
+    const locked = await this.auctions.lock(productId, tx);
+    if (
+      !locked ||
+      !AUCTION_RETURNABLE_STATUSES.includes(locked.auction.status)
+    ) {
+      return;
+    }
+    if (await this.auctions.hasOpenWinOrder(productId, tx)) return;
+
+    const { auction } = locked;
+    const updated = await this.auctions.update(
+      productId,
+      {
+        status: AUCTION_STATUS.UNSOLD,
+        winnerId: null,
+        checkoutDeadline: null,
+      },
+      tx,
+    );
+    const [product] = await tx.product.updateManyAndReturn({
+      where: { id: productId, stock: { lt: AUCTION_LOT_STOCK } },
+      data: { stock: AUCTION_LOT_STOCK, version: { increment: 1 } },
+    });
+    if (product) {
+      await this.productEvents.stockChanged(tx, [
+        { product, previousStock: auction.product.stock },
+      ]);
+    }
+    await this.outbox.append(
+      tx,
+      auctionEvent(
+        DOMAIN_EVENT.AUCTION_UNSOLD,
+        updated,
+        auction.product.sellerId,
+        {
+          reason: AUCTION_UNSOLD_REASON.SALE_CANCELLED,
+          previousWinnerId: auction.winnerId,
+        },
+      ),
+    );
+    this.logger.log(
+      { productId },
+      'Auction lot returned after the sale was cancelled',
+    );
   }
 
   private async close(
@@ -104,7 +160,9 @@ export class AuctionSchedulerService {
       );
       await this.outbox.append(
         tx,
-        auctionEvent(DOMAIN_EVENT.AUCTION_UNSOLD, updated, sellerId),
+        auctionEvent(DOMAIN_EVENT.AUCTION_UNSOLD, updated, sellerId, {
+          reason: AUCTION_UNSOLD_REASON.NO_BIDS,
+        }),
       );
       return;
     }

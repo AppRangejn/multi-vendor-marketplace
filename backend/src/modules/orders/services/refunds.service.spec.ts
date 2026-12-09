@@ -232,4 +232,42 @@ describe('RefundsService.refundItems', () => {
       ),
     ).rejects.toMatchObject({ code: ERROR_CODE.INVALID_STATUS_TRANSITION });
   });
+
+  it.each([
+    ['restocks', 'SHIPPED', true, true],
+    ['does not restock', 'SHIPPED', undefined, false],
+    ['always restocks before shipping', 'NEW', undefined, true],
+  ] as const)(
+    'tells consumers whether the refund %s the items',
+    async (_case, status, restock, restocked) => {
+      const { service, outbox } = setup(
+        sellerOrder({
+          status,
+          items: [
+            {
+              id: 'i9',
+              productId: 'lot',
+              unitPrice: 5_000,
+              quantity: 1,
+              refundedQuantity: 0,
+              isAuctionWin: true,
+            },
+          ] as SellerOrderWithDetails['items'],
+        }),
+      );
+      await service.refundItems(
+        's1',
+        'so-1',
+        dto([{ itemId: 'i9', quantity: 1 }], restock),
+        'key-12345',
+      );
+      const refunded = outbox.append.mock.calls
+        .map(([, event]) => event as { type: string; payload: object })
+        .find((event) => event.type === 'seller_order.refunded');
+      expect(refunded?.payload).toMatchObject({
+        restocked,
+        items: [{ itemId: 'i9', productId: 'lot', isAuctionWin: true }],
+      });
+    },
+  );
 });
