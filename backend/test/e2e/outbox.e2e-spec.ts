@@ -6,6 +6,7 @@ import {
   AGGREGATE,
   DI_TOKEN,
   DOMAIN_EVENT,
+  OUTBOX_DEFAULTS,
   QUEUE,
 } from '../../src/common/constants/index.js';
 import type {
@@ -195,5 +196,61 @@ describe('Transactional outbox & idempotent consumers (e2e)', () => {
       interval: 100,
     });
     expect(handler.effects.get(row.id)).toBe(1);
+  });
+
+  it('isolates a poison event to its own aggregate and quarantines it', async () => {
+    const poisoned = randomUUID();
+    const bystander = randomUUID();
+    const poison = await prisma.outboxEvent.create({
+      data: {
+        aggregateType: AGGREGATE.SELLER,
+        aggregateId: poisoned,
+        aggregateVersion: 1,
+        eventType: 'legacy.event',
+        payload: {},
+      },
+    });
+    await prisma.$transaction((tx) => writer.append(tx, newEvent(poisoned)));
+    await prisma.$transaction((tx) => writer.append(tx, newEvent(bystander)));
+
+    await vi.waitFor(
+      async () => {
+        expect((await outboxRowFor(bystander))?.publishedAt).toBeInstanceOf(
+          Date,
+        );
+        const head = await prisma.outboxEvent.findUniqueOrThrow({
+          where: { id: poison.id },
+        });
+        expect(head.attempts).toBeGreaterThan(0);
+        expect(head.lastError).toContain('No queue routing');
+      },
+      { timeout: 10_000, interval: 100 },
+    );
+    const held = await prisma.outboxEvent.findFirstOrThrow({
+      where: { aggregateId: poisoned, eventType: DOMAIN_EVENT.SELLER_REJECTED },
+    });
+    expect(held.publishedAt).toBeNull();
+
+    await prisma.outboxEvent.update({
+      where: { id: poison.id },
+      data: { attempts: OUTBOX_DEFAULTS.QUARANTINE_AFTER_ATTEMPTS - 1 },
+    });
+    await prisma.$transaction((tx) => writer.append(tx, newEvent()));
+
+    await vi.waitFor(
+      async () => {
+        const head = await prisma.outboxEvent.findUniqueOrThrow({
+          where: { id: poison.id },
+        });
+        expect(head.quarantinedAt).toBeInstanceOf(Date);
+        expect(head.publishedAt).toBeNull();
+        const released = await prisma.outboxEvent.findUniqueOrThrow({
+          where: { id: held.id },
+        });
+        expect(released.publishedAt).toBeInstanceOf(Date);
+        expect(handler.effects.get(held.id)).toBe(1);
+      },
+      { timeout: 10_000, interval: 100 },
+    );
   });
 });

@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { OrderStatus } from '#common/constants/index.js';
+import {
+  ORDER_STATUS,
+  type OrderStatus,
+  PAYMENT_STATUS,
+  type PaymentStatus,
+} from '#common/constants/index.js';
 import type { Prisma } from '#generated/prisma/client.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
@@ -66,6 +71,24 @@ export class OrdersRepository {
       this.prisma.order.count({ where }),
     ]);
     return { items, total };
+  }
+
+  findAwaitingPaymentOutcome(
+    settledBefore: Date,
+    limit: number,
+  ): Promise<{ id: string; payment: { status: PaymentStatus } | null }[]> {
+    return this.prisma.order.findMany({
+      where: {
+        status: ORDER_STATUS.PENDING_PAYMENT,
+        payment: {
+          status: { in: [PAYMENT_STATUS.CAPTURED, PAYMENT_STATUS.FAILED] },
+          updatedAt: { lte: settledBefore },
+        },
+      },
+      select: { id: true, payment: { select: { status: true } } },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+    });
   }
 
   async lock(id: string, tx: PrismaTransactionClient): Promise<void> {

@@ -19,6 +19,7 @@ import type {
 } from '#common/types/domain-event.interface.js';
 import type { Env } from '#config/env.schema.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
+import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
 import { MetricsService } from '#infrastructure/observability/metrics.service.js';
 import type { EventBus } from '#infrastructure/queue/event-bus.port.js';
 
@@ -30,12 +31,22 @@ interface OutboxRow {
   event_type: string;
   payload: EventPayload;
   correlation_id: string | null;
+  attempts: number;
   created_at: Date;
 }
+
+interface PublishFailure {
+  row: OutboxRow;
+  error: unknown;
+}
+
+const aggregateKey = (row: OutboxRow): string =>
+  `${row.aggregate_type}:${row.aggregate_id}`;
 
 export interface RelayBatchResult {
   published: number;
   failed: number;
+  quarantined: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -89,17 +100,32 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
     const result = await this.prisma.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<OutboxRow[]>`
-          SELECT id, aggregate_type, aggregate_id, aggregate_version,
-                 event_type, payload, correlation_id, created_at
-          FROM outbox_events
-          WHERE published_at IS NULL
-          ORDER BY created_at, id
+          SELECT o.id, o.aggregate_type, o.aggregate_id, o.aggregate_version,
+                 o.event_type, o.payload, o.correlation_id, o.attempts,
+                 o.created_at
+          FROM outbox_events o
+          WHERE o.published_at IS NULL AND o.quarantined_at IS NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM outbox_events earlier
+              WHERE earlier.aggregate_type = o.aggregate_type
+                AND earlier.aggregate_id = o.aggregate_id
+                AND earlier.published_at IS NULL
+                AND earlier.quarantined_at IS NULL
+                AND earlier.attempts > 0
+                AND (earlier.created_at, earlier.id) < (o.created_at, o.id)
+            )
+          ORDER BY o.created_at, o.id
           LIMIT ${this.batchSize}
-          FOR UPDATE SKIP LOCKED`;
+          FOR UPDATE OF o SKIP LOCKED`;
 
+        const deadline = Date.now() + OUTBOX_DEFAULTS.PUBLISH_BUDGET_MS;
+        const blocked = new Set<string>();
         const publishedIds: string[] = [];
-        let failed = 0;
+        const failures: PublishFailure[] = [];
         for (const row of rows) {
+          if (Date.now() >= deadline) break;
+          const aggregate = aggregateKey(row);
+          if (blocked.has(aggregate)) continue;
           try {
             await this.publish(toDomainEvent(row));
             publishedIds.push(row.id);
@@ -107,19 +133,9 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
               (Date.now() - row.created_at.getTime()) / 1000,
             );
           } catch (error) {
-            failed++;
+            blocked.add(aggregate);
+            failures.push({ row, error });
             this.metrics.outboxPublishFailures.inc();
-            await tx.outboxEvent.update({
-              where: { id: row.id },
-              data: {
-                attempts: { increment: 1 },
-                lastError: String((error as Error).message ?? error).slice(
-                  0,
-                  OUTBOX_DEFAULTS.LAST_ERROR_MAX_LENGTH,
-                ),
-              },
-            });
-            break;
           }
         }
 
@@ -129,15 +145,72 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
             data: { publishedAt: new Date() },
           });
         }
-        return { published: publishedIds.length, failed };
+        const quarantined = await this.recordFailures(
+          tx,
+          failures,
+          publishedIds.length > 0,
+        );
+        return {
+          published: publishedIds.length,
+          failed: failures.length,
+          quarantined,
+        };
       },
       { timeout: OUTBOX_DEFAULTS.TRANSACTION_TIMEOUT_MS },
     );
 
-    this.metrics.outboxPending.set(
-      await this.prisma.outboxEvent.count({ where: { publishedAt: null } }),
-    );
+    const [pending, quarantined] = await Promise.all([
+      this.prisma.outboxEvent.count({
+        where: { publishedAt: null, quarantinedAt: null },
+      }),
+      this.prisma.outboxEvent.count({
+        where: { quarantinedAt: { not: null } },
+      }),
+    ]);
+    this.metrics.outboxPending.set(pending);
+    this.metrics.outboxQuarantined.set(quarantined);
     return result;
+  }
+
+  private async recordFailures(
+    tx: PrismaTransactionClient,
+    failures: readonly PublishFailure[],
+    brokerReachable: boolean,
+  ): Promise<number> {
+    let quarantined = 0;
+    for (const { row, error } of failures) {
+      const attempts = row.attempts + 1;
+      const quarantine =
+        brokerReachable &&
+        attempts >= OUTBOX_DEFAULTS.QUARANTINE_AFTER_ATTEMPTS;
+      const lastError = String((error as Error).message ?? error).slice(
+        0,
+        OUTBOX_DEFAULTS.LAST_ERROR_MAX_LENGTH,
+      );
+      await tx.outboxEvent.update({
+        where: { id: row.id },
+        data: {
+          attempts,
+          lastError,
+          ...(quarantine ? { quarantinedAt: new Date() } : {}),
+        },
+      });
+      if (quarantine) {
+        quarantined++;
+        this.logger.error(
+          {
+            eventId: row.id,
+            eventType: row.event_type,
+            aggregateType: row.aggregate_type,
+            aggregateId: row.aggregate_id,
+            attempts,
+            lastError,
+          },
+          'Outbox event quarantined after repeated publish failures',
+        );
+      }
+    }
+    return quarantined;
   }
 
   async prune(now = new Date()): Promise<void> {

@@ -61,9 +61,36 @@ export class MetricsService {
     registers: [this.registry],
   });
 
+  readonly queueJobsRedriven = new Counter({
+    name: METRIC.QUEUE_JOBS_REDRIVEN,
+    help: 'Failed queue jobs moved back to the queue by the redrive sweep',
+    labelNames: [L.QUEUE],
+    registers: [this.registry],
+  });
+
+  readonly queueJobsAbandoned = new Counter({
+    name: METRIC.QUEUE_JOBS_ABANDONED,
+    help: 'Failed queue jobs left alone after reaching the redrive limit',
+    labelNames: [L.QUEUE],
+    registers: [this.registry],
+  });
+
+  readonly ordersPaymentReconciled = new Counter({
+    name: METRIC.ORDERS_PAYMENT_RECONCILED,
+    help: 'Orders settled by the payment reconciliation sweep',
+    labelNames: [L.RESULT],
+    registers: [this.registry],
+  });
+
   readonly outboxPending = new Gauge({
     name: METRIC.OUTBOX_PENDING,
     help: 'Outbox events not yet published',
+    registers: [this.registry],
+  });
+
+  readonly outboxQuarantined = new Gauge({
+    name: METRIC.OUTBOX_QUARANTINED,
+    help: 'Outbox events set aside after failing while other events were published',
     registers: [this.registry],
   });
 

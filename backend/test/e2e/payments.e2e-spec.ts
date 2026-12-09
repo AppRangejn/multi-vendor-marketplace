@@ -8,6 +8,7 @@ import type { App } from 'supertest/types.js';
 import {
   DI_TOKEN,
   ERROR_CODE,
+  ORDER_PAYMENT_RECONCILE,
   PAYMENT_RULES,
   ROLE,
   THROTTLE_KEY_PREFIX,
@@ -16,6 +17,8 @@ import type { DomainEvent } from '../../src/common/types/domain-event.interface.
 import type { Env } from '../../src/config/env.schema.js';
 import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
 import type { PaymentGateway } from '../../src/infrastructure/payment-gateway/payment-gateway.port.js';
+import { OrderPaymentHandler } from '../../src/modules/orders/handlers/order-payment.handler.js';
+import { OrderPaymentReconciler } from '../../src/modules/orders/services/order-payment-reconciler.service.js';
 import { LedgerSaleHandler } from '../../src/modules/payments-ledger/handlers/ledger-sale.handler.js';
 import { PaymentsService } from '../../src/modules/payments-ledger/services/payments.service.js';
 import { PayoutsService } from '../../src/modules/payments-ledger/services/payouts.service.js';
@@ -326,6 +329,44 @@ describe('Payments saga, ledger, refunds & payouts (e2e)', () => {
     expect(
       await prisma.payment.findUniqueOrThrow({ where: { orderId: order.id } }),
     ).toMatchObject({ status: 'FAILED', failureReason: 'payment_timeout' });
+  });
+
+  it('reconciles an order whose payment.captured event never got through', async () => {
+    const lost = vi
+      .spyOn(worker.get(OrderPaymentHandler), 'handle')
+      .mockRejectedValue(new Error('orders queue down'));
+    const order = await buy([['mug', 1]]);
+
+    await vi.waitFor(async () => {
+      const payment = await prisma.payment.findUniqueOrThrow({
+        where: { orderId: order.id },
+      });
+      expect(payment.status).toBe('CAPTURED');
+      expect(lost).toHaveBeenCalled();
+    }, WAIT);
+    expect((await orderOf(order.id)).status).toBe('PENDING_PAYMENT');
+
+    const reconciler = worker.get(OrderPaymentReconciler);
+    expect(await reconciler.reconcile()).toEqual({ paid: 0, failed: 0 });
+    expect(
+      await reconciler.reconcile(
+        new Date(Date.now() + ORDER_PAYMENT_RECONCILE.GRACE_MS + 1_000),
+      ),
+    ).toEqual({ paid: 1, failed: 0 });
+
+    const settled = await orderOf(order.id);
+    expect(settled.status).toBe('NEW');
+    expect(settled.sellerOrders.every((so) => so.status === 'NEW')).toBe(true);
+    await vi.waitFor(
+      async () =>
+        expect(await ledgerOf(subOrder(settled, alpha))).toEqual(
+          [
+            ['COMMISSION', -commission(500)],
+            ['SALE', 500],
+          ].sort(byText),
+        ),
+      WAIT,
+    );
   });
 
   it('refunds single items with recalculated commission and an idempotent key', async () => {

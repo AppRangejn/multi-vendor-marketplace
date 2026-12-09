@@ -79,6 +79,17 @@ export const CHECKOUT_LIMITS = {
   CANCEL_REASON_MAX_LENGTH: 1_000,
 } as const;
 
+export const ORDER_PAYMENT_RECONCILE = {
+  GRACE_MS: 5 * 60_000,
+  INTERVAL_MS: 60_000,
+  BATCH_SIZE: 100,
+} as const;
+
+export const ORDER_PAYMENT_RECONCILED = {
+  PAID: 'paid',
+  FAILED: 'failed',
+} as const;
+
 export const CART_ITEM_PROBLEM = {
   UNAVAILABLE: 'UNAVAILABLE',
   OWN_PRODUCT: 'OWN_PRODUCT',

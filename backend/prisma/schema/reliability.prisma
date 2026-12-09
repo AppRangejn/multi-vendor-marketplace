@@ -10,8 +10,10 @@ model OutboxEvent {
   lastError        String?   @map("last_error") @db.Text
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   publishedAt      DateTime? @map("published_at") @db.Timestamptz(3)
+  quarantinedAt    DateTime? @map("quarantined_at") @db.Timestamptz(3)
 
-  @@index([createdAt], where: raw("published_at IS NULL"), map: "outbox_events_unpublished_idx")
+  @@index([createdAt], where: raw("published_at IS NULL AND quarantined_at IS NULL"), map: "outbox_events_unpublished_idx")
+  @@index([createdAt], where: raw("quarantined_at IS NOT NULL"), map: "outbox_events_quarantined_idx")
   @@index([aggregateType, aggregateId])
   @@map("outbox_events")
 }
