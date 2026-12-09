@@ -231,7 +231,8 @@ export class RealtimeClient {
   }
 
   private dispatch(event: WsServerEvent, payload: unknown): void {
-    if (!isMessage(payload) || !this.filter.isFresh(payload.id)) return;
+    if (!isMessage(payload) || !this.filter.isFresh(`${event}:${payload.id}`))
+      return;
 
     const channel = CHANNEL_OF_EVENT[event];
     const productId = (payload.data as { productId?: unknown }).productId;

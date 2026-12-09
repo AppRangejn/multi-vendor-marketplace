@@ -109,6 +109,28 @@ describe('RealtimeClient', () => {
     client.stop();
   });
 
+  it('delivers different events that share a domain event id', async () => {
+    const { socket, client } = setup();
+    const onUpdate = vi.fn();
+    const onNotification = vi.fn();
+    client.subscribe(key, { onUpdate });
+    client.on(WS_SERVER_EVENT.NOTIFICATION, onNotification);
+    socket().serverAccepts();
+    await flush();
+    socket().push(WS_SERVER_EVENT.STOCK_UPDATED, message('shared', 2, 8));
+    socket().push(WS_SERVER_EVENT.NOTIFICATION, {
+      ...message('shared', 2, 8),
+      data: { kind: 'auction.outbid' },
+    });
+    socket().push(WS_SERVER_EVENT.NOTIFICATION, {
+      ...message('shared', 2, 8),
+      data: { kind: 'auction.outbid' },
+    });
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    expect(onNotification).toHaveBeenCalledTimes(1);
+    client.stop();
+  });
+
   it('resubscribes and resyncs after a reconnect', async () => {
     const { socket, client, store } = setup({ signedIn: false });
     const onSnapshot = vi.fn();

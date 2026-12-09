@@ -1,8 +1,13 @@
 import type { RealtimeClient } from '@/realtime/client';
-import type { ChannelKey, ChannelListener } from '@/types/realtime';
+import type {
+  ChannelKey,
+  ChannelListener,
+  RealtimeMessage,
+} from '@/types/realtime';
 
 export function fakeRealtime() {
   const channels = new Map<string, Set<ChannelListener>>();
+  const events = new Map<string, Set<(message: RealtimeMessage) => void>>();
   const client = {
     subscribe: (key: ChannelKey, listener: ChannelListener) => {
       const id = `${key.channel}:${key.id}`;
@@ -11,7 +16,12 @@ export function fakeRealtime() {
       channels.set(id, set);
       return () => set.delete(listener);
     },
-    on: () => () => undefined,
+    on: (event: string, handler: (message: RealtimeMessage) => void) => {
+      const set = events.get(event) ?? new Set();
+      set.add(handler);
+      events.set(event, set);
+      return () => set.delete(handler);
+    },
   };
   const each = (id: string, fn: (listener: ChannelListener) => void) => {
     for (const listener of channels.get(id) ?? []) fn(listener);
@@ -33,6 +43,9 @@ export function fakeRealtime() {
           data,
         }),
       ),
+    emit: (event: string, message: RealtimeMessage) => {
+      for (const handler of events.get(event) ?? []) handler(message);
+    },
     fail: (id: string) =>
       each(id, (listener) =>
         listener.onError?.({ code: 'NOT_FOUND', message: 'gone' }),

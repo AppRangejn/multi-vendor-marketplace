@@ -6,6 +6,7 @@ import Link from '@mui/material/Link';
 import Toolbar from '@mui/material/Toolbar';
 import { Link as RouterLink, Outlet } from 'react-router';
 import { ConnectionStatusBanner } from '@/components/feedback/ConnectionStatusBanner';
+import { NotificationCenter } from '@/components/feedback/NotificationCenter';
 import { ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
 import { AUTH_STATUS } from '@/store/slices/auth.slice';
@@ -53,6 +54,7 @@ export function MainLayout() {
       <Container component="main" sx={{ py: 4, flexGrow: 1 }}>
         <Outlet />
       </Container>
+      <NotificationCenter />
     </Box>
   );
 }

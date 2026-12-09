@@ -1,7 +1,6 @@
 import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import Divider from '@mui/material/Divider';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
@@ -11,6 +10,8 @@ import { Link as RouterLink, useParams } from 'react-router';
 import { PriceTag } from '@/components/catalog/PriceTag';
 import { ProductRating } from '@/components/catalog/ProductRating';
 import { StockStatus } from '@/components/catalog/StockStatus';
+import { AuctionPanel } from '@/components/auction/AuctionPanel';
+import { BidHistory } from '@/components/auction/BidHistory';
 import { QueryError } from '@/components/feedback/QueryError';
 import { ReviewList } from '@/components/product/ReviewList';
 import { SimilarProducts } from '@/components/product/SimilarProducts';
@@ -23,7 +24,6 @@ import { ROUTES } from '@/constants/routes';
 import { useLiveProduct } from '@/hooks/useLiveProduct';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { useGetProductQuery } from '@/store/api/catalog.api';
-import { formatDateTime } from '@/utils/date';
 import { toApiError } from '@/utils/api-error';
 
 const catalogLink = (param: string, value: string) =>
@@ -97,51 +97,41 @@ export function ProductPage() {
           </Typography>
         </Stack>
 
-        <Paper variant="outlined" sx={{ p: 3, alignSelf: 'start' }}>
-          <Stack spacing={2}>
-            {auction ? (
-              <>
-                <Typography variant="overline">Поточна ціна</Typography>
-                <PriceTag
-                  amount={auction.currentPrice}
-                  variant="h4"
-                  component="p"
-                />
-                <Typography variant="body2" color="text.secondary">
-                  Ставок: {auction.bidsCount} · мінімальна наступна{' '}
-                  <PriceTag
-                    amount={auction.minNextBid}
-                    component="span"
-                    variant="body2"
-                  />
-                </Typography>
-                <Typography variant="body2">
-                  Завершення: {formatDateTime(auction.endsAt)}
-                </Typography>
-              </>
-            ) : (
-              <>
+        <Stack spacing={2} sx={{ alignSelf: 'start' }}>
+          {auction ? (
+            <AuctionPanel productId={product.id} />
+          ) : (
+            <Paper variant="outlined" sx={{ p: 3 }}>
+              <Stack spacing={2}>
                 <PriceTag amount={live.price} variant="h4" component="p" />
                 <Box aria-live="polite">
                   <StockStatus state={live} />
                 </Box>
-              </>
-            )}
-            <Divider />
-            <Stack spacing={0.5}>
-              <Typography variant="caption" color="text.secondary">
-                Продавець
-              </Typography>
-              <Link
-                component={RouterLink}
-                to={catalogLink(CATALOG_PARAM.SELLER, product.seller.id)}
-              >
-                {product.seller.storeName}
-              </Link>
-            </Stack>
-          </Stack>
-        </Paper>
+              </Stack>
+            </Paper>
+          )}
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Typography variant="caption" color="text.secondary" component="p">
+              Продавець
+            </Typography>
+            <Link
+              component={RouterLink}
+              to={catalogLink(CATALOG_PARAM.SELLER, product.seller.id)}
+            >
+              {product.seller.storeName}
+            </Link>
+          </Paper>
+        </Stack>
       </Box>
+
+      {auction && (
+        <Stack spacing={2} component="section" aria-labelledby="bids-title">
+          <Typography id="bids-title" variant="h5" component="h2">
+            Історія ставок
+          </Typography>
+          <BidHistory productId={product.id} />
+        </Stack>
+      )}
 
       <Stack spacing={2} component="section" aria-labelledby="reviews-title">
         <Typography id="reviews-title" variant="h5" component="h2">

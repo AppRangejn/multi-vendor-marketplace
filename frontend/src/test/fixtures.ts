@@ -1,3 +1,4 @@
+import type { Auction } from '@/types/auction';
 import type { CatalogPage, CategoryNode, Product } from '@/types/catalog';
 import type { AuthResponse } from '@/types/auth';
 
@@ -54,3 +55,24 @@ export const categories = (): CategoryNode[] => [
     children: [],
   },
 ];
+
+export const auction = (overrides: Partial<Auction> = {}): Auction => ({
+  productId: '44444444-4444-4444-8444-444444444444',
+  title: 'Вінтажний годинник',
+  sellerId: '22222222-2222-4222-8222-222222222222',
+  status: 'ACTIVE',
+  round: 1,
+  startPrice: 100000,
+  bidStep: 5000,
+  currentPrice: 120000,
+  minNextBid: 125000,
+  bidsCount: 3,
+  leadingBidderId: '55555555-5555-4555-8555-555555555555',
+  winnerId: null,
+  checkoutDeadline: null,
+  startsAt: '2026-12-01T00:00:00.000Z',
+  endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+  serverTime: new Date().toISOString(),
+  version: 5,
+  ...overrides,
+});
