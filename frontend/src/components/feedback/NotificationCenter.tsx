@@ -24,10 +24,7 @@ const PRODUCT_KINDS = new Set<string>([
   NOTIFICATION_KIND.AUCTION_CHECKOUT_EXPIRED,
 ]);
 
-const SELLER_KINDS = new Set<string>([
-  NOTIFICATION_KIND.SELLER_APPROVED,
-  NOTIFICATION_KIND.DISPUTE_OPENED,
-]);
+const SELLER_KINDS = new Set<string>([NOTIFICATION_KIND.SELLER_APPROVED]);
 
 function linkOf({ kind, productId, orderId }: NotificationData): {
   to: string;
@@ -36,6 +33,8 @@ function linkOf({ kind, productId, orderId }: NotificationData): {
   if (PRODUCT_KINDS.has(kind) && typeof productId === 'string') {
     return { to: productPath(productId), label: 'До лота' };
   }
+  if (kind === NOTIFICATION_KIND.DISPUTE_OPENED)
+    return { to: ROUTES.SELLER_DISPUTES, label: 'До спорів' };
   if (SELLER_KINDS.has(kind))
     return { to: ROUTES.SELLER, label: 'Кабінет продавця' };
   if (typeof orderId === 'string') {

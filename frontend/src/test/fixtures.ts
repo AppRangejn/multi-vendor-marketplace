@@ -4,6 +4,7 @@ import { recalculate } from '@/utils/cart';
 import type { Auction } from '@/types/auction';
 import type { CatalogPage, CategoryNode, Product } from '@/types/catalog';
 import type { AuthResponse } from '@/types/auth';
+import type { SellerOrder, SellerProduct } from '@/types/seller';
 
 export const authResponse = (accessToken = 'access-1'): AuthResponse => ({
   accessToken,
@@ -181,5 +182,49 @@ export const dispute = (overrides: Partial<Dispute> = {}): Dispute => ({
   resolvedAt: null,
   createdAt: '2026-12-09T00:00:00.000Z',
   updatedAt: '2026-12-09T00:00:00.000Z',
+  ...overrides,
+});
+
+export const sellerProduct = (
+  overrides: Partial<SellerProduct> = {},
+): SellerProduct => ({
+  ...product(),
+  status: 'DRAFT',
+  moderationNote: null,
+  ...overrides,
+});
+
+export const sellerOrderDetail = (
+  overrides: Partial<SellerOrder> = {},
+): SellerOrder => ({
+  id: 'so-1',
+  orderId: 'order-1',
+  sellerId: 'seller-a',
+  customerId: 'customer-1',
+  status: 'NEW',
+  subtotal: 5000,
+  refundedAmount: 0,
+  commissionBps: 500,
+  commissionAmount: 250,
+  netAmount: 4750,
+  cancelReason: null,
+  shippedAt: null,
+  completedAt: null,
+  cancelledAt: null,
+  items: [
+    {
+      id: 'item-1',
+      productId: '11111111-1111-4111-8111-111111111111',
+      title: 'Лампа',
+      unitPrice: 2500,
+      quantity: 2,
+      refundedQuantity: 0,
+      lineTotal: 5000,
+      isAuctionWin: false,
+    },
+  ],
+  version: 1,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
   ...overrides,
 });

@@ -27,6 +27,11 @@ export function UserMenu() {
       label: 'Кабінет продавця',
       visible: hasRole(ROLE.SELLER),
     },
+    {
+      to: ROUTES.SELLER_APPLY,
+      label: 'Стати продавцем',
+      visible: hasRole(ROLE.CUSTOMER) && !hasRole(ROLE.SELLER),
+    },
     { to: ROUTES.ADMIN, label: 'Адмін-панель', visible: hasRole(ROLE.ADMIN) },
   ].filter((link) => link.visible);
 

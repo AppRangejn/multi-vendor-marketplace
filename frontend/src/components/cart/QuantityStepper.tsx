@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 
 interface QuantityStepperProps {
   value: number;
+  min?: number;
   max: number;
   onChange: (value: number) => void;
   disabled?: boolean;
@@ -14,6 +15,7 @@ interface QuantityStepperProps {
 
 export function QuantityStepper({
   value,
+  min = 1,
   max,
   onChange,
   disabled,
@@ -30,7 +32,7 @@ export function QuantityStepper({
       <IconButton
         size="small"
         aria-label="Зменшити кількість"
-        disabled={disabled || value <= 1}
+        disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
       >
         <Remove fontSize="small" />

@@ -26,6 +26,14 @@ export const ERROR_CODE = {
   REVIEW_EXISTS: 'REVIEW_EXISTS',
   DISPUTE_NOT_ALLOWED: 'DISPUTE_NOT_ALLOWED',
   DISPUTE_ALREADY_OPEN: 'DISPUTE_ALREADY_OPEN',
+  STALE_VERSION: 'STALE_VERSION',
+  PRODUCT_NOT_EDITABLE: 'PRODUCT_NOT_EDITABLE',
+  AUCTION_LOCKED: 'AUCTION_LOCKED',
+  SELLER_NOT_APPROVED: 'SELLER_NOT_APPROVED',
+  STORE_NAME_TAKEN: 'STORE_NAME_TAKEN',
+  SELLER_APPLICATION_EXISTS: 'SELLER_APPLICATION_EXISTS',
+  INVALID_STATUS_TRANSITION: 'INVALID_STATUS_TRANSITION',
+  REFUND_EXCEEDS_QUANTITY: 'REFUND_EXCEEDS_QUANTITY',
 } as const;
 
 export const NETWORK_ERROR_MESSAGE =
@@ -66,6 +74,18 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   [ERROR_CODE.DISPUTE_NOT_ALLOWED]:
     'Спір для цього замовлення відкрити неможливо: минув строк або кошти вже виплачені продавцю.',
   [ERROR_CODE.DISPUTE_ALREADY_OPEN]: 'Спір щодо цього замовлення вже відкрито.',
+  [ERROR_CODE.STALE_VERSION]:
+    'Товар змінився в іншій вкладці. Ми завантажили актуальну версію, перевірте та збережіть ще раз.',
+  [ERROR_CODE.PRODUCT_NOT_EDITABLE]:
+    'Товар на модерації, редагувати його зараз не можна.',
+  [ERROR_CODE.AUCTION_LOCKED]: 'Лот уже має ставки, змінювати умови не можна.',
+  [ERROR_CODE.SELLER_NOT_APPROVED]: 'Ваш магазин ще не схвалений.',
+  [ERROR_CODE.STORE_NAME_TAKEN]: 'Магазин з такою назвою вже існує.',
+  [ERROR_CODE.SELLER_APPLICATION_EXISTS]: 'Заявку вже подано.',
+  [ERROR_CODE.INVALID_STATUS_TRANSITION]:
+    'Цю дію не можна виконати в поточному статусі.',
+  [ERROR_CODE.REFUND_EXCEEDS_QUANTITY]:
+    'Не можна повернути більше, ніж було куплено.',
   [ERROR_CODE.IDEMPOTENCY_KEY_REUSED]:
     'Запит уже обробляється. Спробуйте ще раз.',
 };
@@ -82,4 +102,13 @@ export const VALIDATION_MESSAGES = {
   PRICE_RANGE: 'Мінімальна ціна більша за максимальну',
   minAmount: (min: string) => `Мінімум ${min}`,
   KOPIYKAS: 'Не більше двох знаків після коми',
+  INTEGER: 'Ціле число',
+  POSITIVE: 'Має бути більше нуля',
+  DATE: 'Вкажіть дату й час',
+  FUTURE: 'Дата має бути в майбутньому',
+  ENDS_AFTER_START: 'Завершення має бути пізніше за старт',
+  minDuration: 'Аукціон триває щонайменше 1 хвилину',
+  maxDuration: 'Аукціон триває не довше 30 днів',
+  tooShortText: (min: number) => `Мінімум ${min} символи`,
+  PICK_ITEMS: 'Оберіть хоча б одну позицію',
 } as const;

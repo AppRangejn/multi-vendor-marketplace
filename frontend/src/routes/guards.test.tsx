@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AUTH_STATUS } from '@/store/slices/auth.slice';
 import { renderWithProviders } from '@/test/render';
 import { authState } from '@/test/session';
@@ -29,6 +29,18 @@ const tree = (
       element={
         <RequireAuth>
           <p>account</p>
+        </RequireAuth>
+      }
+    />
+    <Route path="/apply" element={<p>apply</p>} />
+    <Route
+      path="/seller"
+      element={
+        <RequireAuth
+          roles={['SELLER']}
+          fallback={<Navigate to="/apply" replace />}
+        >
+          <p>seller</p>
         </RequireAuth>
       }
     />
@@ -100,5 +112,13 @@ describe('route guards', () => {
       preloadedState: authState(AUTH_STATUS.AUTHENTICATED),
     });
     expect(screen.getByText('home')).toBeInTheDocument();
+  });
+
+  it('uses the fallback instead of the forbidden page when one is given', () => {
+    renderWithProviders(tree, {
+      route: '/seller',
+      preloadedState: authState(AUTH_STATUS.AUTHENTICATED, ['CUSTOMER']),
+    });
+    expect(screen.getByText('apply')).toBeInTheDocument();
   });
 });

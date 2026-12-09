@@ -7,6 +7,11 @@ import { useRealtimeEvent } from './hooks';
 
 type Tag = Parameters<typeof baseApi.util.invalidateTags>[0][number];
 
+const SELLER_KINDS = new Set<string>([
+  NOTIFICATION_KIND.SELLER_APPROVED,
+  NOTIFICATION_KIND.SELLER_REJECTED,
+]);
+
 const ORDER_KINDS = new Set<string>([
   NOTIFICATION_KIND.PAYMENT_FAILED,
   NOTIFICATION_KIND.ORDER_REFUNDED,
@@ -37,11 +42,15 @@ export function RealtimeCacheSync() {
       ]),
   );
   useRealtimeEvent(WS_SERVER_EVENT.SELLER_ORDER_CREATED, () =>
-    invalidate([API_TAG.SELLER_ORDERS, API_TAG.FINANCE]),
+    invalidate([API_TAG.SELLER_ORDERS, API_TAG.FINANCE, API_TAG.ANALYTICS]),
+  );
+  useRealtimeEvent(WS_SERVER_EVENT.AUCTION_UPDATED, () =>
+    invalidate([{ type: API_TAG.AUCTIONS, id: 'SELLER' }]),
   );
   useRealtimeEvent<NotificationData>(
     WS_SERVER_EVENT.NOTIFICATION,
     ({ data }) => {
+      if (SELLER_KINDS.has(data.kind)) invalidate([API_TAG.SELLER_APPLICATION]);
       if (!ORDER_KINDS.has(data.kind)) return;
       invalidate([
         ...orderTags(data.orderId),

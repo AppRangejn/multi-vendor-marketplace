@@ -12,11 +12,25 @@ export const ROUTES = {
   ACCOUNT_DISPUTES: '/account/disputes',
   ACCOUNT_PROFILE: '/account/profile',
   SELLER: '/seller',
+  SELLER_APPLY: '/seller/apply',
+  SELLER_PRODUCTS: '/seller/products',
+  SELLER_PRODUCT_NEW: '/seller/products/new',
+  SELLER_PRODUCT_EDIT: '/seller/products/:productId',
+  SELLER_AUCTIONS: '/seller/auctions',
+  SELLER_ORDERS: '/seller/orders',
+  SELLER_ORDER: '/seller/orders/:sellerOrderId',
+  SELLER_DISPUTES: '/seller/disputes',
+  SELLER_FINANCE: '/seller/finance',
   ADMIN: '/admin',
 } as const;
 
 export const accountOrderPath = (orderId: string) =>
   `/account/orders/${orderId}`;
+
+export const sellerProductPath = (productId: string) =>
+  `/seller/products/${productId}`;
+export const sellerOrderPath = (sellerOrderId: string) =>
+  `/seller/orders/${sellerOrderId}`;
 
 export const productPath = (productId: string) => `/products/${productId}`;
 

@@ -9,10 +9,11 @@ import { AUTH_STATUS } from '@/store/slices/auth.slice';
 
 interface RequireAuthProps {
   roles?: readonly Role[];
+  fallback?: ReactNode;
   children: ReactNode;
 }
 
-export function RequireAuth({ roles, children }: RequireAuthProps) {
+export function RequireAuth({ roles, fallback, children }: RequireAuthProps) {
   const { status, hasRole } = useAuth();
   const location = useLocation();
 
@@ -26,6 +27,6 @@ export function RequireAuth({ roles, children }: RequireAuthProps) {
       />
     );
   }
-  if (roles && !roles.some(hasRole)) return <ForbiddenPage />;
+  if (roles && !roles.some(hasRole)) return fallback ?? <ForbiddenPage />;
   return children;
 }

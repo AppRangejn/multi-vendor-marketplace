@@ -20,6 +20,16 @@ import { CheckoutSuccessPage } from '@/pages/cart/CheckoutSuccessPage';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { CatalogPage } from '@/pages/catalog/CatalogPage';
 import { ProductPage } from '@/pages/product/ProductPage';
+import { ProductFormPage } from '@/pages/seller/ProductFormPage';
+import { SellerApplyPage } from '@/pages/seller/SellerApplyPage';
+import { SellerAuctionsPage } from '@/pages/seller/SellerAuctionsPage';
+import { SellerDashboardPage } from '@/pages/seller/SellerDashboardPage';
+import { SellerDisputesPage } from '@/pages/seller/SellerDisputesPage';
+import { SellerFinancePage } from '@/pages/seller/SellerFinancePage';
+import { SellerOrderPage } from '@/pages/seller/SellerOrderPage';
+import { SellerOrdersPage } from '@/pages/seller/SellerOrdersPage';
+import { SellerProductsPage } from '@/pages/seller/SellerProductsPage';
+import { NewSellerOrderToast } from '@/components/seller/NewSellerOrderToast';
 import { GuestOnly } from './GuestOnly';
 import { RequireAuth } from './RequireAuth';
 
@@ -27,6 +37,15 @@ const ACCOUNT_NAV: DashboardNavItem[] = [
   { to: ROUTES.ACCOUNT_ORDERS, label: 'Замовлення' },
   { to: ROUTES.ACCOUNT_DISPUTES, label: 'Спори' },
   { to: ROUTES.ACCOUNT_PROFILE, label: 'Профіль' },
+];
+
+const SELLER_NAV: DashboardNavItem[] = [
+  { to: ROUTES.SELLER, label: 'Огляд', end: true },
+  { to: ROUTES.SELLER_PRODUCTS, label: 'Товари' },
+  { to: ROUTES.SELLER_AUCTIONS, label: 'Аукціони' },
+  { to: ROUTES.SELLER_ORDERS, label: 'Замовлення' },
+  { to: ROUTES.SELLER_DISPUTES, label: 'Спори' },
+  { to: ROUTES.SELLER_FINANCE, label: 'Фінанси' },
 ];
 
 export const routes: RouteObject[] = [
@@ -111,12 +130,41 @@ export const routes: RouteObject[] = [
             ],
           },
           {
-            path: ROUTES.SELLER,
+            path: ROUTES.SELLER_APPLY,
             element: (
-              <RequireAuth roles={[ROLE.SELLER]}>
-                <DashboardLayout title="Кабінет продавця" navItems={[]} />
+              <RequireAuth>
+                <SellerApplyPage />
               </RequireAuth>
             ),
+          },
+          {
+            path: ROUTES.SELLER,
+            element: (
+              <RequireAuth
+                roles={[ROLE.SELLER]}
+                fallback={<Navigate to={ROUTES.SELLER_APPLY} replace />}
+              >
+                <DashboardLayout
+                  title="Кабінет продавця"
+                  navItems={SELLER_NAV}
+                />
+                <NewSellerOrderToast />
+              </RequireAuth>
+            ),
+            children: [
+              { index: true, element: <SellerDashboardPage /> },
+              { path: ROUTES.SELLER_PRODUCTS, element: <SellerProductsPage /> },
+              { path: ROUTES.SELLER_PRODUCT_NEW, element: <ProductFormPage /> },
+              {
+                path: ROUTES.SELLER_PRODUCT_EDIT,
+                element: <ProductFormPage />,
+              },
+              { path: ROUTES.SELLER_AUCTIONS, element: <SellerAuctionsPage /> },
+              { path: ROUTES.SELLER_ORDERS, element: <SellerOrdersPage /> },
+              { path: ROUTES.SELLER_ORDER, element: <SellerOrderPage /> },
+              { path: ROUTES.SELLER_DISPUTES, element: <SellerDisputesPage /> },
+              { path: ROUTES.SELLER_FINANCE, element: <SellerFinancePage /> },
+            ],
           },
           {
             path: ROUTES.ADMIN,
