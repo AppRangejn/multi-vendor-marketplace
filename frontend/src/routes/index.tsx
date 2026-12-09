@@ -8,6 +8,8 @@ import { RootLayout } from '@/layouts/RootLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { OAuthCallbackPage } from '@/pages/auth/OAuthCallbackPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { CartPage } from '@/pages/cart/CartPage';
+import { CheckoutSuccessPage } from '@/pages/cart/CheckoutSuccessPage';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { CatalogPage } from '@/pages/catalog/CatalogPage';
 import { ProductPage } from '@/pages/product/ProductPage';
@@ -39,6 +41,22 @@ export const routes: RouteObject[] = [
             children: [
               { path: ROUTES.OAUTH_CALLBACK, element: <OAuthCallbackPage /> },
             ],
+          },
+          {
+            path: ROUTES.CART,
+            element: (
+              <RequireAuth roles={[ROLE.CUSTOMER]}>
+                <CartPage />
+              </RequireAuth>
+            ),
+          },
+          {
+            path: ROUTES.CHECKOUT_SUCCESS,
+            element: (
+              <RequireAuth roles={[ROLE.CUSTOMER]}>
+                <CheckoutSuccessPage />
+              </RequireAuth>
+            ),
           },
           {
             path: ROUTES.ACCOUNT,

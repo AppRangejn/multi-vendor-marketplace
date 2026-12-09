@@ -6,7 +6,9 @@ export const json = (status: number, body: unknown) =>
     headers: { 'content-type': 'application/json' },
   });
 
-export function mockServer(handler: (request: Request) => Response) {
+export function mockServer(
+  handler: (request: Request) => Response | Promise<Response>,
+) {
   const calls: Request[] = [];
   vi.stubGlobal(
     'fetch',

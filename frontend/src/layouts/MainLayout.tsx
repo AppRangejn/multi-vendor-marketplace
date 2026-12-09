@@ -10,6 +10,7 @@ import { NotificationCenter } from '@/components/feedback/NotificationCenter';
 import { ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
 import { AUTH_STATUS } from '@/store/slices/auth.slice';
+import { CartButton } from './CartButton';
 import { UserMenu } from './UserMenu';
 
 export function MainLayout() {
@@ -33,7 +34,12 @@ export function MainLayout() {
           >
             Marketplace
           </Link>
-          {status === AUTH_STATUS.AUTHENTICATED && <UserMenu />}
+          {status === AUTH_STATUS.AUTHENTICATED && (
+            <>
+              <CartButton />
+              <UserMenu />
+            </>
+          )}
           {status === AUTH_STATUS.ANONYMOUS && (
             <>
               <Button component={RouterLink} to={ROUTES.LOGIN} color="inherit">

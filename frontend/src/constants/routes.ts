@@ -1,6 +1,8 @@
 export const ROUTES = {
   HOME: '/',
   PRODUCT: '/products/:productId',
+  CART: '/cart',
+  CHECKOUT_SUCCESS: '/checkout/success',
   LOGIN: '/login',
   REGISTER: '/register',
   OAUTH_CALLBACK: '/auth/callback',

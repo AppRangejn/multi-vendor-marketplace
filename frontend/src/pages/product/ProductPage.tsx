@@ -12,6 +12,7 @@ import { ProductRating } from '@/components/catalog/ProductRating';
 import { StockStatus } from '@/components/catalog/StockStatus';
 import { AuctionPanel } from '@/components/auction/AuctionPanel';
 import { BidHistory } from '@/components/auction/BidHistory';
+import { AddToCart } from '@/components/cart/AddToCart';
 import { QueryError } from '@/components/feedback/QueryError';
 import { ReviewList } from '@/components/product/ReviewList';
 import { SimilarProducts } from '@/components/product/SimilarProducts';
@@ -107,6 +108,7 @@ export function ProductPage() {
                 <Box aria-live="polite">
                   <StockStatus state={live} />
                 </Box>
+                <AddToCart product={product} live={live} />
               </Stack>
             </Paper>
           )}

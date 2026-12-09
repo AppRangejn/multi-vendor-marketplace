@@ -16,6 +16,12 @@ export const ERROR_CODE = {
   CANNOT_BID_OWN_AUCTION: 'CANNOT_BID_OWN_AUCTION',
   PRODUCT_UNAVAILABLE: 'PRODUCT_UNAVAILABLE',
   IDEMPOTENCY_KEY_REUSED: 'IDEMPOTENCY_KEY_REUSED',
+  OUT_OF_STOCK: 'OUT_OF_STOCK',
+  PRICE_CHANGED: 'PRICE_CHANGED',
+  CART_EMPTY: 'CART_EMPTY',
+  CART_LIMIT_EXCEEDED: 'CART_LIMIT_EXCEEDED',
+  CANNOT_BUY_OWN_PRODUCT: 'CANNOT_BUY_OWN_PRODUCT',
+  PRODUCT_TYPE_MISMATCH: 'PRODUCT_TYPE_MISMATCH',
 } as const;
 
 export const NETWORK_ERROR_MESSAGE =
@@ -42,6 +48,14 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   [ERROR_CODE.BID_TOO_LOW]: 'Ставку вже перебили. Мінімальна сума оновлена.',
   [ERROR_CODE.CANNOT_BID_OWN_AUCTION]: 'Не можна робити ставки на власний лот.',
   [ERROR_CODE.PRODUCT_UNAVAILABLE]: 'Товар недоступний.',
+  [ERROR_CODE.OUT_OF_STOCK]: 'Недостатньо товару на складі.',
+  [ERROR_CODE.PRICE_CHANGED]:
+    'Ціни змінилися. Перевірте нову суму та підтвердьте ще раз.',
+  [ERROR_CODE.CART_EMPTY]: 'Кошик порожній.',
+  [ERROR_CODE.CART_LIMIT_EXCEEDED]:
+    'У кошику може бути не більше 50 різних товарів.',
+  [ERROR_CODE.CANNOT_BUY_OWN_PRODUCT]: 'Не можна купувати власні товари.',
+  [ERROR_CODE.PRODUCT_TYPE_MISMATCH]: 'Лот аукціону не можна додати в кошик.',
   [ERROR_CODE.IDEMPOTENCY_KEY_REUSED]:
     'Запит уже обробляється. Спробуйте ще раз.',
 };

@@ -1,3 +1,6 @@
+import type { Cart } from '@/types/cart';
+import type { Order } from '@/types/order';
+import { recalculate } from '@/utils/cart';
 import type { Auction } from '@/types/auction';
 import type { CatalogPage, CategoryNode, Product } from '@/types/catalog';
 import type { AuthResponse } from '@/types/auth';
@@ -74,5 +77,65 @@ export const auction = (overrides: Partial<Auction> = {}): Auction => ({
   endsAt: new Date(Date.now() + 3_600_000).toISOString(),
   serverTime: new Date().toISOString(),
   version: 5,
+  ...overrides,
+});
+
+export const cart = (overrides: Partial<Cart> = {}): Cart => {
+  const value: Cart = {
+    sellers: [
+      {
+        sellerId: 'seller-a',
+        storeName: 'Світло',
+        subtotal: 0,
+        items: [
+          {
+            productId: '11111111-1111-4111-8111-111111111111',
+            title: 'Лампа',
+            unitPrice: 2500,
+            quantity: 2,
+            lineTotal: 0,
+            availableStock: 5,
+            problem: null,
+            addedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      },
+      {
+        sellerId: 'seller-b',
+        storeName: 'Меблі',
+        subtotal: 0,
+        items: [
+          {
+            productId: '66666666-6666-4666-8666-666666666666',
+            title: 'Стілець',
+            unitPrice: 4000,
+            quantity: 1,
+            lineTotal: 0,
+            availableStock: 3,
+            problem: null,
+            addedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      },
+    ],
+    itemsCount: 0,
+    total: 0,
+    currency: 'UAH',
+    checkoutReady: true,
+    ...overrides,
+  };
+  recalculate(value);
+  return value;
+};
+
+export const order = (overrides: Partial<Order> = {}): Order => ({
+  id: 'order-1',
+  status: 'PENDING_PAYMENT',
+  totalAmount: 9000,
+  refundedAmount: 0,
+  currency: 'UAH',
+  hasCancellations: false,
+  createdAt: '2026-12-09T00:00:00.000Z',
+  updatedAt: '2026-12-09T00:00:00.000Z',
   ...overrides,
 });
