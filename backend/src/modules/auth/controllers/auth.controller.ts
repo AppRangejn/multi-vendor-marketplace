@@ -16,6 +16,7 @@ import {
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiExcludeEndpoint,
+  ApiFoundResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
@@ -125,7 +126,11 @@ export class AuthController {
 
   @Get('google')
   @UseGuards(GoogleOAuthGuard)
-  @ApiOkResponse({ description: 'Redirects to the Google consent screen' })
+  @UseFilters(OAuthRedirectFilter)
+  @ApiFoundResponse({
+    description:
+      'Redirects to the Google consent screen, or back to the frontend callback with ?error=CODE',
+  })
   google(): void {}
 
   @Get('google/callback')

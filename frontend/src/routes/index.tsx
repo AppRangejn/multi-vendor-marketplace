@@ -9,7 +9,8 @@ import { LoginPage } from '@/pages/auth/LoginPage';
 import { OAuthCallbackPage } from '@/pages/auth/OAuthCallbackPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
-import { HomePage } from '@/pages/home/HomePage';
+import { CatalogPage } from '@/pages/catalog/CatalogPage';
+import { ProductPage } from '@/pages/product/ProductPage';
 import { GuestOnly } from './GuestOnly';
 import { RequireAuth } from './RequireAuth';
 
@@ -20,7 +21,8 @@ export const routes: RouteObject[] = [
       {
         element: <MainLayout />,
         children: [
-          { path: ROUTES.HOME, element: <HomePage /> },
+          { path: ROUTES.HOME, element: <CatalogPage /> },
+          { path: ROUTES.PRODUCT, element: <ProductPage /> },
           {
             element: (
               <GuestOnly>

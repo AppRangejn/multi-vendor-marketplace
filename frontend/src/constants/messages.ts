@@ -30,4 +30,8 @@ export const VALIDATION_MESSAGES = {
   tooShort: (min: number) => `Мінімум ${min} символів`,
   tooLong: (max: number) => `Максимум ${max} символів`,
   PASSWORDS_MISMATCH: 'Паролі не збігаються',
+  NUMBER: 'Введіть число',
+  NOT_NEGATIVE: 'Не може бути від’ємним',
+  tooBig: (max: string) => `Не більше ${max}`,
+  PRICE_RANGE: 'Мінімальна ціна більша за максимальну',
 } as const;

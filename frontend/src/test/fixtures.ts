@@ -1,3 +1,4 @@
+import type { CatalogPage, CategoryNode, Product } from '@/types/catalog';
 import type { AuthResponse } from '@/types/auth';
 
 export const authResponse = (accessToken = 'access-1'): AuthResponse => ({
@@ -14,3 +15,42 @@ export const authResponse = (accessToken = 'access-1'): AuthResponse => ({
     createdAt: '2026-12-01T00:00:00.000Z',
   },
 });
+
+export const product = (overrides: Partial<Product> = {}): Product => ({
+  id: '11111111-1111-4111-8111-111111111111',
+  type: 'FIXED_PRICE',
+  title: 'Лампа',
+  description: 'Настільна лампа',
+  price: 250000,
+  stock: 12,
+  inStock: true,
+  version: 3,
+  seller: { id: '22222222-2222-4222-8222-222222222222', storeName: 'Світло' },
+  category: {
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Дім',
+    slug: 'home',
+  },
+  rating: { average: 4.5, count: 2 },
+  auction: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  ...overrides,
+});
+
+export const catalogPage = (items: Product[]): CatalogPage => ({
+  items,
+  meta: { total: items.length, limit: 20, offset: 0 },
+  facets: { categoryId: {}, sellerId: {}, type: {}, inStock: {} },
+  degraded: false,
+});
+
+export const categories = (): CategoryNode[] => [
+  {
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Дім',
+    slug: 'home',
+    parentId: null,
+    children: [],
+  },
+];

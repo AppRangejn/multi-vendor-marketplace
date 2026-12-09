@@ -1,5 +1,6 @@
 export const ROUTES = {
   HOME: '/',
+  PRODUCT: '/products/:productId',
   LOGIN: '/login',
   REGISTER: '/register',
   OAUTH_CALLBACK: '/auth/callback',
@@ -7,6 +8,8 @@ export const ROUTES = {
   SELLER: '/seller',
   ADMIN: '/admin',
 } as const;
+
+export const productPath = (productId: string) => `/products/${productId}`;
 
 export const GOOGLE_SIGN_IN_URL = '/api/v1/auth/google';
 
