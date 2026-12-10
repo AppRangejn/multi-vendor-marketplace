@@ -252,7 +252,7 @@ cd ../frontend && npm test                   # npm run storybook → :6006
   cd e2e-ui && npm ci && npx playwright install chromium && npm test
   ```
 
-CI на push і PR робить для бекенду format, lint, typecheck, unit і e2e з сервісами в контейнерах. Для фронтенду — те саме плюс збірку застосунку і Storybook. Окремо лінтяться інфраструктурні файли: `docker compose config`, hadolint, actionlint. Окремий workflow `e2e-ui` піднімає весь стек у Docker Compose, запускає сид і проганяє Playwright. Якщо тести падають, у CI зберігаються trace і скриншоти.
+CI на push і PR робить для бекенду format, lint, typecheck, unit і e2e з сервісами в контейнерах. Для фронтенду — те саме плюс збірку застосунку і Storybook. Окремо лінтяться інфраструктурні файли: `docker compose config`, hadolint, actionlint. Workflow `helm` проганяє `helm lint --strict` для чарта зі стандартними values і з зовнішніми PostgreSQL/Redis/Meilisearch, а відрендерені маніфести перевіряє kubeconform на схемі Kubernetes 1.31. Окремий workflow `e2e-ui` піднімає весь стек у Docker Compose, запускає сид і проганяє Playwright. Якщо тести падають, у CI зберігаються trace і скриншоти.
 
 ## Навантажувальний тест
 

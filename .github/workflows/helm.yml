@@ -1,0 +1,55 @@
+name: helm
+
+on:
+  push:
+    branches: [main, master]
+    paths: ['deploy/helm/**', '.github/workflows/helm.yml']
+  pull_request:
+    paths: ['deploy/helm/**', '.github/workflows/helm.yml']
+
+concurrency:
+  group: helm-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CHART: deploy/helm/marketplace
+  HELM_VERSION: v3.19.0
+  KUBECONFORM_VERSION: v0.7.0
+  KUBERNETES_VERSION: 1.31.0
+  EXTERNAL_SERVICES: >-
+    --set postgresql.enabled=false
+    --set postgresql.external.url=postgresql://marketplace:ci@postgres.example:5432/marketplace
+    --set redis.enabled=false
+    --set redis.external.url=redis://redis.example:6379/0
+    --set meilisearch.enabled=false
+    --set meilisearch.external.url=http://meilisearch.example:7700
+
+jobs:
+  chart:
+    name: lint · template · kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: install kubeconform
+        run: |
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+      - name: helm lint (default values)
+        run: helm lint --strict "$CHART"
+      - name: helm lint (external PostgreSQL / Redis / Meilisearch)
+        run: |
+          # shellcheck disable=SC2086
+          helm lint --strict "$CHART" $EXTERNAL_SERVICES
+      - name: kubeconform (default values)
+        run: |
+          helm template ci "$CHART" --set seed.enabled=true \
+            | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION"
+      - name: kubeconform (external PostgreSQL / Redis / Meilisearch)
+        run: |
+          # shellcheck disable=SC2086
+          helm template ci "$CHART" $EXTERNAL_SERVICES \
+            | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION"
