@@ -44,3 +44,35 @@ test('searches the catalog and narrows results with facets', async ({
   await expect(card(lamp)).toBeHidden();
   await expect(card(novel)).toBeVisible();
 });
+
+test('keeps a filter switched on while the search is still debouncing', async ({
+  page,
+  actors,
+}) => {
+  const admin = await actors.admin();
+  const seller = await actors.seller('debounce');
+  const tag = `zq${uniqueId()}`;
+  const lamp = `Lamp ${tag}`;
+  const novel = `Novel ${tag}`;
+  await Promise.all([
+    createProduct(seller, admin, { title: lamp, price: 50_000, stock: 4 }),
+    createProduct(seller, admin, { title: novel, price: 30_000, stock: 0 }),
+  ]);
+  await waitForIndexed(page.request, tag, 2);
+
+  await page.goto('/');
+  const inStock = page.getByRole('switch', { name: /Тільки в наявності/ });
+  await expect(inStock).toBeVisible();
+
+  await page.getByLabel('Пошук товарів').fill(tag);
+  await inStock.click();
+
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('q') === tag &&
+      url.searchParams.get('inStock') === 'true',
+  );
+  await expect(inStock).toBeChecked();
+  await expect(page.getByRole('heading', { name: lamp })).toBeVisible();
+  await expect(page.getByRole('heading', { name: novel })).toBeHidden();
+});

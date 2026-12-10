@@ -68,18 +68,28 @@ test('resyncs the stock after the socket drops and reconnects', async ({
   });
 
   let online = true;
+  let subscribed = false;
   const sockets: WebSocketRoute[] = [];
-  await page.routeWebSocket(/\/socket\.io\//, async (ws) => {
-    if (!online) {
-      await ws.close();
-      return;
-    }
-    sockets.push(ws);
-    ws.connectToServer();
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => {
+    const dropAfterHandshake = !online;
+    if (online) sockets.push(ws);
+    const server = ws.connectToServer();
+    ws.onMessage((message) => server.send(message));
+    server.onMessage((message) => {
+      ws.send(message);
+      if (typeof message !== 'string') return;
+      if (dropAfterHandshake && message.startsWith('0')) void ws.close();
+      if (message.includes('"room"')) subscribed = true;
+    });
   });
 
   await page.goto(`/products/${product}`);
   await expect(productStock(page, 'Залишилось 5 шт.')).toBeVisible();
+  await expect
+    .poll(() => subscribed, {
+      message: 'the page never subscribed to the product room',
+    })
+    .toBe(true);
 
   online = false;
   await Promise.all(sockets.splice(0).map((ws) => ws.close()));

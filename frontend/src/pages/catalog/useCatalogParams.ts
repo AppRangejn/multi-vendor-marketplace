@@ -1,44 +1,52 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import type { CatalogFilters } from '@/types/catalog';
-import { readCatalogParams, writeCatalogParams } from '@/utils/catalog-params';
+import {
+  type CatalogState,
+  readCatalogParams,
+  writeCatalogParams,
+} from '@/utils/catalog-params';
 
 export function useCatalogParams() {
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => readCatalogParams(params), [params]);
+  const latest = useRef(params);
+
+  useLayoutEffect(() => {
+    latest.current = params;
+  }, [params]);
+
+  const write = useCallback(
+    (
+      next: (current: CatalogState) => CatalogState,
+      options: { replace?: boolean } = {},
+    ) => {
+      const nextParams = writeCatalogParams(
+        next(readCatalogParams(latest.current)),
+      );
+      latest.current = nextParams;
+      setParams(nextParams, { replace: options.replace });
+    },
+    [setParams],
+  );
 
   const update = useCallback(
     (patch: Partial<CatalogFilters>, options: { replace?: boolean } = {}) =>
-      setParams(
-        (current) => {
-          const { filters } = readCatalogParams(current);
-          return writeCatalogParams({
-            filters: { ...filters, ...patch },
-            page: 1,
-          });
-        },
-        { replace: options.replace },
+      write(
+        ({ filters }) => ({ filters: { ...filters, ...patch }, page: 1 }),
+        options,
       ),
-    [setParams],
+    [write],
   );
 
   const setPage = useCallback(
-    (page: number) =>
-      setParams((current) =>
-        writeCatalogParams({ ...readCatalogParams(current), page }),
-      ),
-    [setParams],
+    (page: number) => write((current) => ({ ...current, page })),
+    [write],
   );
 
   const reset = useCallback(
-    () =>
-      setParams((current) =>
-        writeCatalogParams({
-          filters: { q: readCatalogParams(current).filters.q },
-          page: 1,
-        }),
-      ),
-    [setParams],
+    () => write(({ filters }) => ({ filters: { q: filters.q }, page: 1 })),
+    [write],
   );
 
   return { ...state, update, setPage, reset };
