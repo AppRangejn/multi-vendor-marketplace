@@ -6,7 +6,7 @@ import {
   PRODUCT_LIMITS,
   SELLER_LIMITS as S,
 } from '@/constants/validation';
-import { formatMoney, toMajor } from '@/utils/money';
+import { formatMoney, moneyInput, toMajor } from '@/utils/money';
 
 const blankToUndefined = (value: number, original: unknown) =>
   original === '' || original === null || original === undefined
@@ -18,7 +18,7 @@ const hasKopiykas = (value: number | undefined) =>
 
 const money = (minMinor: number) =>
   number()
-    .transform(blankToUndefined)
+    .transform(moneyInput)
     .typeError(M.NUMBER)
     .test('kopiykas', M.KOPIYKAS, hasKopiykas)
     .min(toMajor(minMinor), M.minAmount(formatMoney(minMinor)))

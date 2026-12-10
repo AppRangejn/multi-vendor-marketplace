@@ -14,6 +14,11 @@ describe('bidSchema', () => {
     expect(await errorsOf('1300.55')).toEqual([]);
   });
 
+  it('accepts a comma as the decimal separator', async () => {
+    expect(await errorsOf('1300,55')).toEqual([]);
+    expect(bidSchema(125000).cast({ amount: '1300,55' }).amount).toBe(1300.55);
+  });
+
   it('rejects low, empty and fractional-kopiyka bids', async () => {
     expect((await errorsOf('1249.99'))[0]).toMatch(/^Мінімум/);
     expect(await errorsOf('')).toEqual([VALIDATION_MESSAGES.REQUIRED]);

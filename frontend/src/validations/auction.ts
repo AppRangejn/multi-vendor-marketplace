@@ -1,14 +1,12 @@
 import { number, object } from 'yup';
 import { VALIDATION_MESSAGES as M } from '@/constants/messages';
 import { PRODUCT_LIMITS } from '@/constants/validation';
-import { formatMoney, toMajor, toMinor } from '@/utils/money';
+import { formatMoney, moneyInput, toMajor, toMinor } from '@/utils/money';
 
 export const bidSchema = (minNextBid: number) =>
   object({
     amount: number()
-      .transform((value: number, original: unknown) =>
-        original === '' || original === null ? undefined : value,
-      )
+      .transform(moneyInput)
       .typeError(M.NUMBER)
       .required(M.REQUIRED)
       .test(

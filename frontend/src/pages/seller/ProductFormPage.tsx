@@ -39,7 +39,7 @@ import type {
 import { errorMessage, fieldErrors, toApiError } from '@/utils/api-error';
 import { flattenCategories } from '@/utils/categories';
 import { fromLocalInput, toLocalInput } from '@/utils/datetime';
-import { toMajor, toMinor } from '@/utils/money';
+import { parseMajor, toMajor, toMinor } from '@/utils/money';
 
 const EMPTY_VALUES: ProductFormValues = {
   type: PRODUCT_TYPE.FIXED_PRICE,
@@ -79,7 +79,10 @@ function contentOf(values: ProductFormValues): ProductInput {
     title: values.title.trim(),
     description: values.description.trim(),
     ...(fixed
-      ? { price: toMinor(Number(values.price)), stock: Number(values.stock) }
+      ? {
+          price: toMinor(parseMajor(values.price)),
+          stock: Number(values.stock),
+        }
       : {}),
   };
 }
@@ -87,8 +90,8 @@ function contentOf(values: ProductFormValues): ProductInput {
 function auctionOf(values: ProductFormValues): AuctionTermsInput {
   const endsAt = fromLocalInput(values.endsAt) ?? values.endsAt;
   return {
-    startPrice: toMinor(Number(values.startPrice)),
-    bidStep: toMinor(Number(values.bidStep)),
+    startPrice: toMinor(parseMajor(values.startPrice)),
+    bidStep: toMinor(parseMajor(values.bidStep)),
     startsAt: fromLocalInput(values.startsAt),
     endsAt,
   };

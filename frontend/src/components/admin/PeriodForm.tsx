@@ -39,7 +39,11 @@ export function PeriodForm({ value, onChange }: PeriodFormProps) {
           size="small"
           slotProps={{ inputLabel: { shrink: true } }}
         />
-        <Button type="submit" variant="outlined" sx={{ height: 40 }}>
+        <Button
+          type="submit"
+          variant="outlined"
+          sx={{ flexShrink: 0, minHeight: 40, whiteSpace: 'nowrap' }}
+        >
           Застосувати
         </Button>
       </Stack>

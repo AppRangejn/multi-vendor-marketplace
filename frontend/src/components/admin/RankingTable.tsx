@@ -71,7 +71,10 @@ export function RankingTable<T>({
                     align={column.numeric ? 'right' : 'left'}
                     sx={
                       column.numeric
-                        ? { fontVariantNumeric: 'tabular-nums' }
+                        ? {
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                          }
                         : undefined
                     }
                   >

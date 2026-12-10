@@ -11,7 +11,7 @@ import { useRelistAuctionMutation } from '@/store/api/seller.api';
 import type { Auction } from '@/types/auction';
 import { errorMessage, fieldErrors } from '@/utils/api-error';
 import { fromLocalInput } from '@/utils/datetime';
-import { toMajor, toMinor } from '@/utils/money';
+import { parseMajor, toMajor, toMinor } from '@/utils/money';
 import { relistSchema } from '@/validations/seller';
 
 interface RelistValues {
@@ -43,9 +43,11 @@ export function RelistDialog({
         productId: auction.productId,
         endsAt: fromLocalInput(values.endsAt) ?? values.endsAt,
         startPrice: values.startPrice
-          ? toMinor(Number(values.startPrice))
+          ? toMinor(parseMajor(values.startPrice))
           : undefined,
-        bidStep: values.bidStep ? toMinor(Number(values.bidStep)) : undefined,
+        bidStep: values.bidStep
+          ? toMinor(parseMajor(values.bidStep))
+          : undefined,
       }).unwrap();
       onClose();
     } catch (error) {

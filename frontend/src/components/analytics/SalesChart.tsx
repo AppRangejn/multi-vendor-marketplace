@@ -4,7 +4,7 @@ import Typography from '@mui/material/Typography';
 import { LineChart } from '@mui/x-charts/LineChart';
 import type { SalesChart as SalesChartData } from '@/types/seller';
 import { formatDate } from '@/utils/date';
-import { formatMoney, toMajor } from '@/utils/money';
+import { formatMajorCompact, formatMoney, toMajor } from '@/utils/money';
 import { ChangeBadge } from './ChangeBadge';
 
 export function SalesChart({
@@ -44,7 +44,7 @@ export function SalesChart({
         <LineChart
           height={280}
           xAxis={[{ scaleType: 'point', data: labels }]}
-          yAxis={[{ valueFormatter: (value: number) => `${value} ₴` }]}
+          yAxis={[{ width: 'auto', valueFormatter: formatMajorCompact }]}
           series={[
             {
               id: 'current',

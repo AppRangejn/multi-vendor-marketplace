@@ -68,6 +68,25 @@ describe('productFormSchema', () => {
     ).toEqual([]);
   });
 
+  it('accepts a comma as the decimal separator', async () => {
+    expect(
+      await errorsOf(schema, {
+        ...base,
+        type: 'FIXED_PRICE',
+        price: '1234,50',
+        stock: '3',
+      }),
+    ).toEqual([]);
+    expect(
+      await errorsOf(schema, {
+        ...base,
+        type: 'FIXED_PRICE',
+        price: '1,005',
+        stock: '3',
+      }),
+    ).toEqual([M.KOPIYKAS]);
+  });
+
   it('rejects fractions of a kopiyka and fractional stock', async () => {
     const errors = await errorsOf(schema, {
       ...base,

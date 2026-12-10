@@ -134,11 +134,7 @@ function Tops({ period }: { period: PeriodArgs }) {
   if (!products.data || !sellers.data)
     return <Skeleton variant="rounded" height={240} />;
   return (
-    <Stack
-      direction={{ xs: 'column', lg: 'row' }}
-      spacing={2}
-      sx={{ '& > *': { flex: 1 } }}
-    >
+    <Stack spacing={2}>
       <RankingTable
         title="Топ-5 товарів"
         rows={products.data.items}

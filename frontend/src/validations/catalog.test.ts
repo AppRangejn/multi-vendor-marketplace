@@ -12,6 +12,8 @@ describe('priceRangeSchema', () => {
   it('accepts empty and ordered ranges', async () => {
     expect(await errorsOf({ min: '', max: '' })).toEqual([]);
     expect(await errorsOf({ min: '10', max: '20.5' })).toEqual([]);
+    expect(await errorsOf({ min: '10,25', max: '20,5' })).toEqual([]);
+    expect(priceRangeSchema.cast({ min: '10,25', max: '' }).min).toBe(10.25);
   });
 
   it('rejects negative, non-numeric and inverted ranges', async () => {
