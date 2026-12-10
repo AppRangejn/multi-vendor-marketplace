@@ -279,23 +279,38 @@ describe('Realtime gateway (e2e)', () => {
     const viewer = await connect();
     await subscribe(viewer, 'auction', productId);
     const leader = await connect(rival.token);
+    await subscribe(leader, 'auction', productId);
 
+    const leaderUpdate = next<{ isMine: boolean }>(
+      leader,
+      WS_SERVER_EVENT.AUCTION_UPDATED,
+    );
     await bid(rival, productId, 10_000);
     const firstUpdate = await next<{ currentPrice: number }>(
       viewer,
       WS_SERVER_EVENT.AUCTION_UPDATED,
     );
-    expect(firstUpdate.data).toMatchObject({
+    expect(firstUpdate.data).toEqual({
       productId,
+      status: 'ACTIVE',
+      round: 1,
       currentPrice: 10_000,
+      minNextBid: 10_500,
       bidsCount: 1,
-      leadingBidderId: rival.id,
+      endsAt: expect.any(String),
+      isMine: false,
     });
+    expect((await leaderUpdate).data.isMine).toBe(true);
 
     const outbid = next<{ kind: string }>(leader, WS_SERVER_EVENT.NOTIFICATION);
     const secondUpdate = next<{ currentPrice: number }>(
       viewer,
       WS_SERVER_EVENT.AUCTION_UPDATED,
+    );
+    const leaderOutbid = next<{ isMine: boolean }>(
+      leader,
+      WS_SERVER_EVENT.AUCTION_UPDATED,
+      (message) => message.data.isMine === false,
     );
     await bid(buyer, productId, 10_500);
     expect((await outbid).data).toEqual({
@@ -306,6 +321,7 @@ describe('Realtime gateway (e2e)', () => {
     });
     const second = await secondUpdate;
     expect(second.version).toBeGreaterThan(firstUpdate.version);
+    expect((await leaderOutbid).version).toBe(second.version);
 
     viewer.disconnect();
     await bid(rival, productId, 12_000);
@@ -316,8 +332,11 @@ describe('Realtime gateway (e2e)', () => {
       currentPrice: 12_000,
       minNextBid: 12_500,
       bidsCount: 3,
-      leadingBidderId: rival.id,
+      isMine: false,
     });
+    expect(resync.snapshot).not.toHaveProperty('leadingBidderId');
+    const leaderResync = await subscribe(leader, 'auction', productId);
+    expect(leaderResync.snapshot).toMatchObject({ isMine: true });
     expect(resync.snapshot!.version as number).toBeGreaterThan(second.version);
   });
 });

@@ -5,10 +5,15 @@ import { UnauthorizedException } from '#common/exceptions/app.exception.js';
 import type { TokenService } from '../services/token.service.js';
 import { extractBearerToken, JwtAuthGuard } from './jwt-auth.guard.js';
 
-const contextFor = (headers: Record<string, string>, isPublic = false) => {
+const contextFor = (
+  headers: Record<string, string>,
+  isPublic = false,
+  optional = false,
+) => {
   const request: Record<string, unknown> = { headers };
   const handler = () => undefined;
   if (isPublic) Reflect.defineMetadata('app:is-public', true, handler);
+  if (optional) Reflect.defineMetadata('app:optional-auth', true, handler);
   const context = {
     getType: () => 'http',
     getHandler: () => handler,
@@ -63,6 +68,34 @@ describe('JwtAuthGuard', () => {
     const { context, request } = contextFor({ authorization: 'Bearer good' });
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(request.user).toEqual(authUser);
+  });
+
+  it('lets optional-auth routes through anonymously', async () => {
+    const { guard, tokens } = setup();
+    const { context, request } = contextFor({}, true, true);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.user).toBeUndefined();
+    expect(tokens.verifyAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('identifies the viewer on optional-auth routes and rejects a bad token', async () => {
+    const { guard, tokens } = setup();
+    const { context, request } = contextFor(
+      { authorization: 'Bearer good' },
+      true,
+      true,
+    );
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.user).toEqual(authUser);
+
+    tokens.verifyAccessToken.mockRejectedValue(
+      new UnauthorizedException('bad', ERROR_CODE.ACCESS_TOKEN_INVALID),
+    );
+    await expect(
+      guard.canActivate(
+        contextFor({ authorization: 'Bearer bad' }, true, true).context,
+      ),
+    ).rejects.toMatchObject({ code: ERROR_CODE.ACCESS_TOKEN_INVALID });
   });
 
   it('propagates an invalid token error', async () => {

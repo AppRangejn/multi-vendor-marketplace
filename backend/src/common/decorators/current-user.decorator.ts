@@ -15,3 +15,11 @@ export const currentUserFactory = (
 };
 
 export const CurrentUser = createParamDecorator(currentUserFactory);
+
+export const viewerFactory = (
+  _data: unknown,
+  context: ExecutionContext,
+): AuthUser | undefined =>
+  context.switchToHttp().getRequest<AuthenticatedRequest>().user;
+
+export const Viewer = createParamDecorator(viewerFactory);

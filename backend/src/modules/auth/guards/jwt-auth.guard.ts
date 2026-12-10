@@ -29,15 +29,23 @@ export class JwtAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') return true;
 
+    const targets = [context.getHandler(), context.getClass()];
     const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(
       METADATA_KEY.IS_PUBLIC,
-      [context.getHandler(), context.getClass()],
+      targets,
     );
-    if (isPublic) return true;
+    const optional = this.reflector.getAllAndOverride<boolean | undefined>(
+      METADATA_KEY.OPTIONAL_AUTH,
+      targets,
+    );
+    if (isPublic && !optional) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = extractBearerToken(request.headers.authorization);
-    if (!token) throw new UnauthorizedException('Missing bearer token');
+    if (!token) {
+      if (optional) return true;
+      throw new UnauthorizedException('Missing bearer token');
+    }
 
     request.user = await this.tokens.verifyAccessToken(token);
     return true;

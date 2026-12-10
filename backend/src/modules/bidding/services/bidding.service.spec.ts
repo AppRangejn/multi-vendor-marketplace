@@ -91,7 +91,7 @@ describe('BiddingService.placeBid', () => {
     );
     expect(result.auction).toMatchObject({
       currentPrice: 1_600,
-      leadingBidderId: 'buyer',
+      isMine: true,
       minNextBid: 1_700,
       bidsCount: 3,
     });

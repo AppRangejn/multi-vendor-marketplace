@@ -22,6 +22,7 @@ export const auctionEvent = (
     minNextBid: minNextBid(auction),
     bidsCount: auction.bidsCount,
     leadingBidderId: auction.leadingBidderId,
+    winnerId: auction.winnerId,
     endsAt: auction.endsAt.toISOString(),
     ...extra,
   },

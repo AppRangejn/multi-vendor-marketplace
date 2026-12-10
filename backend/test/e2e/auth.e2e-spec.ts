@@ -185,6 +185,23 @@ describe('Auth, users & roles (e2e)', () => {
         .expect(401);
     });
 
+    it(`blocks refresh after ${THROTTLE.REFRESH.limit} attempts per minute from one IP`, async () => {
+      const refresh = (ip: string) =>
+        http()
+          .post('/api/v1/auth/refresh')
+          .set('X-Forwarded-For', ip)
+          .set('Cookie', `${COOKIE.REFRESH_TOKEN}=guessed-token`);
+
+      for (let attempt = 0; attempt < THROTTLE.REFRESH.limit; attempt++) {
+        await refresh('198.51.100.7').expect(401);
+      }
+      const blocked = await refresh('198.51.100.7').expect(429);
+      expect(blocked.body.code).toBe(ERROR_CODE.RATE_LIMITED);
+      expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+
+      await refresh('198.51.100.8').expect(401);
+    });
+
     it('keeps the login limit separate from other routes', async () => {
       for (let attempt = 0; attempt <= THROTTLE.LOGIN.limit; attempt++) {
         await http()

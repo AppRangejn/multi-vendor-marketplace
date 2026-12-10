@@ -19,12 +19,15 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ROLE, THROTTLE } from '#common/constants/index.js';
-import { CurrentUser } from '#common/decorators/current-user.decorator.js';
+import {
+  CurrentUser,
+  Viewer,
+} from '#common/decorators/current-user.decorator.js';
 import {
   IdempotencyKey,
   Idempotent,
 } from '#common/decorators/idempotent.decorator.js';
-import { Public } from '#common/decorators/public.decorator.js';
+import { OptionalAuth } from '#common/decorators/optional-auth.decorator.js';
 import { Roles } from '#common/decorators/roles.decorator.js';
 import { ApiErrorResponseDto } from '#common/dto/api-error-response.dto.js';
 import type { AuthUser } from '#common/types/auth-user.interface.js';
@@ -47,22 +50,24 @@ export class AuctionsController {
     private readonly bidding: BiddingService,
   ) {}
 
-  @Public()
+  @OptionalAuth()
   @Get(':productId')
   @ApiOkResponse({ type: AuctionDto })
   view(
     @Param('productId', ParseUUIDPipe) productId: string,
+    @Viewer() viewer: AuthUser | undefined,
   ): Promise<AuctionDto> {
-    return this.auctions.view(productId);
+    return this.auctions.view(productId, viewer?.id);
   }
 
-  @Public()
+  @OptionalAuth()
   @Get(':productId/bids')
   @ApiOkResponse({ type: [BidDto] })
   bids(
     @Param('productId', ParseUUIDPipe) productId: string,
+    @Viewer() viewer: AuthUser | undefined,
   ): Promise<BidDto[]> {
-    return this.auctions.recentBids(productId);
+    return this.auctions.recentBids(productId, viewer?.id);
   }
 
   @Post(':productId/bids')

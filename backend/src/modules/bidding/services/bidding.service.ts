@@ -109,8 +109,8 @@ export class BiddingService {
       select: { id: true, name: true },
     });
     return {
-      bid: BidDto.from({ ...bid, bidder }),
-      auction: AuctionDto.from(updated, auction.product, now),
+      bid: BidDto.from({ ...bid, bidder }, bidderId),
+      auction: AuctionDto.from(updated, auction.product, bidderId, now),
     };
   }
 }

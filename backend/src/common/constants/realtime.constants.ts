@@ -20,6 +20,7 @@ export type WsServerEvent =
 
 export const WS_INTERNAL_EVENT = {
   SESSIONS_REVOKED: 'internal:sessions-revoked',
+  OWNED_PUSH: 'internal:owned-push',
 } as const;
 
 export interface SessionsRevokedPayload {

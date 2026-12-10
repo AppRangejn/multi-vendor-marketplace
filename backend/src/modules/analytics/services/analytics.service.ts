@@ -142,7 +142,6 @@ export class AnalyticsService {
         status: auction.status,
         currentPrice: auction.currentPrice,
         bidsCount: auction.bidsCount,
-        leadingBidderId: auction.leadingBidderId,
         endsAt: auction.endsAt,
       })),
       topProducts,

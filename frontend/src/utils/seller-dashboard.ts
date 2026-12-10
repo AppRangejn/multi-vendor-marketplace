@@ -20,9 +20,6 @@ export const applyAuctionUpdate = (
   if (update.currentPrice !== undefined)
     auction.currentPrice = update.currentPrice;
   if (update.bidsCount !== undefined) auction.bidsCount = update.bidsCount;
-  if (update.leadingBidderId !== undefined) {
-    auction.leadingBidderId = update.leadingBidderId;
-  }
   if (update.endsAt !== undefined) auction.endsAt = update.endsAt;
   return false;
 };

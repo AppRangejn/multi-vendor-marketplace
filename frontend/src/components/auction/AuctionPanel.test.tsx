@@ -72,13 +72,13 @@ describe('AuctionPanel', () => {
             id: 'b',
             amount: 130000,
             round: 1,
-            bidder: { id: ME, displayName: 'B***' },
+            bidder: { displayName: 'B***', isMine: true },
             createdAt: '',
           },
           auction: auction({
             currentPrice: 130000,
             minNextBid: 135000,
-            leadingBidderId: ME,
+            isMine: true,
             version: 6,
           }),
         });
@@ -147,7 +147,7 @@ describe('AuctionPanel', () => {
         currentPrice: 150000,
         minNextBid: 155000,
         bidsCount: 4,
-        leadingBidderId: ME,
+        isMine: true,
       }),
     );
     expect(await screen.findByText(/1\s500/)).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe('AuctionPanel', () => {
     serve({
       lot: auction({
         status: 'AWAITING_CHECKOUT',
-        winnerId: ME,
+        isMine: true,
         currentPrice: 150000,
         checkoutDeadline: new Date(Date.now() + 86_400_000).toISOString(),
       }),
@@ -198,7 +198,7 @@ describe('AuctionPanel', () => {
     serve({
       lot: auction({
         status: 'AWAITING_CHECKOUT',
-        winnerId: ME,
+        isMine: true,
         currentPrice: 150000,
         checkoutDeadline: new Date(Date.now() + 86_400_000).toISOString(),
       }),

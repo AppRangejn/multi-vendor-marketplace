@@ -31,8 +31,7 @@ interface AuctionBody {
   currentPrice: number;
   minNextBid: number;
   bidsCount: number;
-  leadingBidderId: string | null;
-  winnerId: string | null;
+  isMine: boolean;
   checkoutDeadline: string | null;
   serverTime: string;
 }
@@ -114,9 +113,11 @@ describe('Auctions & bidding (e2e)', () => {
     return id;
   };
 
-  const auctionOf = async (id: string) =>
-    (await http().get(`/api/v1/auctions/${id}`).expect(200))
-      .body as AuctionBody;
+  const auctionOf = async (id: string, viewer?: TestUser) => {
+    const req = http().get(`/api/v1/auctions/${id}`);
+    if (viewer) void req.set(viewer.auth);
+    return (await req.expect(200)).body as AuctionBody;
+  };
 
   const bid = (
     bidder: TestUser,
@@ -238,9 +239,13 @@ describe('Auctions & bidding (e2e)', () => {
     expect(afterRace).toMatchObject({
       currentPrice: top,
       bidsCount: accepted.length,
-      leadingBidderId: bidders.at(-1)!.id,
+      isMine: false,
       minNextBid: top + BID_STEP,
     });
+    expect(afterRace).not.toHaveProperty('leadingBidderId');
+    expect(afterRace).not.toHaveProperty('winnerId');
+    expect((await auctionOf(id, bidders.at(-1))).isMine).toBe(true);
+    expect((await auctionOf(id, bidders[0])).isMine).toBe(false);
     expect(await prisma.bid.count({ where: { auctionId: id } })).toBe(
       accepted.length,
     );
@@ -266,16 +271,29 @@ describe('Auctions & bidding (e2e)', () => {
       .expect((res) =>
         expect(res.body.code).toBe(ERROR_CODE.IDEMPOTENCY_KEY_REUSED),
       );
-    const leader = await auctionOf(id);
+    const leader = await auctionOf(id, bidders[7]);
     expect(leader).toMatchObject({
       currentPrice: final,
       bidsCount: accepted.length + 2,
-      leadingBidderId: bidders[7].id,
+      isMine: true,
     });
 
     const recent = await http().get(`/api/v1/auctions/${id}/bids`).expect(200);
-    expect(recent.body[0]).toMatchObject({ amount: final });
+    expect(recent.body[0]).toMatchObject({
+      amount: final,
+      bidder: { displayName: 'B***', isMine: false },
+    });
+    expect(recent.body[0].bidder).not.toHaveProperty('id');
     expect(recent.body).toHaveLength(accepted.length + 2);
+    const own = await http()
+      .get(`/api/v1/auctions/${id}/bids`)
+      .set(bidders[7].auth)
+      .expect(200);
+    expect(own.body[0].bidder.isMine).toBe(true);
+    await http()
+      .get(`/api/v1/auctions/${id}`)
+      .set('Authorization', 'Bearer not-a-jwt')
+      .expect(401);
 
     const lot = await http()
       .get(`/api/v1/seller/products/${id}`)
@@ -294,12 +312,13 @@ describe('Auctions & bidding (e2e)', () => {
       .expect((res) => expect(res.body.code).toBe(ERROR_CODE.AUCTION_ENDED));
 
     await scheduler.closeDue();
-    const won = await auctionOf(id);
+    const won = await auctionOf(id, bidders[7]);
     expect(won).toMatchObject({
       status: 'AWAITING_CHECKOUT',
-      winnerId: bidders[7].id,
+      isMine: true,
       currentPrice: final,
     });
+    expect((await auctionOf(id, bidders[1])).isMine).toBe(false);
     expect(new Date(won.checkoutDeadline!).getTime()).toBeGreaterThan(
       Date.now(),
     );
@@ -416,8 +435,9 @@ describe('Auctions & bidding (e2e)', () => {
     await bid(bidders[2], id, START_PRICE).expect(201);
     expect(await closeLot(id)).toMatchObject({
       status: 'AWAITING_CHECKOUT',
-      winnerId: bidders[2].id,
+      isMine: false,
     });
+    expect((await auctionOf(id, bidders[2])).isMine).toBe(true);
 
     await prisma.auction.update({
       where: { productId: id },
@@ -434,10 +454,10 @@ describe('Auctions & bidding (e2e)', () => {
       round: 2,
       currentPrice: START_PRICE,
       bidsCount: 0,
-      winnerId: null,
-      leadingBidderId: null,
+      isMine: false,
       checkoutDeadline: null,
     });
+    expect((await auctionOf(id, bidders[2])).isMine).toBe(false);
     await http()
       .get(`/api/v1/auctions/${id}/bids`)
       .expect(200)
@@ -449,7 +469,7 @@ describe('Auctions & bidding (e2e)', () => {
     const id = await publishLot('vase');
     expect(await closeLot(id)).toMatchObject({
       status: 'UNSOLD',
-      winnerId: null,
+      isMine: false,
     });
     await bid(bidders[0], id, START_PRICE)
       .expect(409)

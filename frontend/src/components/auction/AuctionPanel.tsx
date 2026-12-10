@@ -53,9 +53,7 @@ function BidArea({ auction }: { auction: Auction }) {
   }
   return (
     <Stack spacing={1.5}>
-      {auction.leadingBidderId === user?.id && (
-        <Alert severity="success">Ваша ставка лідирує.</Alert>
-      )}
+      {auction.isMine && <Alert severity="success">Ваша ставка лідирує.</Alert>}
       <BidForm auction={auction} />
     </Stack>
   );
@@ -68,8 +66,7 @@ function Outcome({
   auction: Auction;
   offsetMs: number;
 }) {
-  const { user } = useAuth();
-  const isWinner = !!user && auction.winnerId === user.id;
+  const isWinner = auction.isMine;
 
   switch (auction.status) {
     case AUCTION_STATUS.SCHEDULED:

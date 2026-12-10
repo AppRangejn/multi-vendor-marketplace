@@ -75,6 +75,28 @@ describe('baseQueryWithReauth', () => {
     });
   });
 
+  it('retries anonymously once the session is gone so public pages still load', async () => {
+    const calls = mockServer((request) => {
+      if (request.url.endsWith('/auth/refresh')) {
+        return json(401, { code: 'REFRESH_TOKEN_INVALID' });
+      }
+      return request.headers.get('Authorization')
+        ? json(401, { code: 'ACCESS_TOKEN_INVALID' })
+        : json(200, { ok: true });
+    });
+    const store = loggedInStore();
+
+    const result = await probe(store, 'public');
+
+    expect(result.data).toEqual({ ok: true });
+    const probes = calls.filter((c) => c.url.endsWith('/probe/public'));
+    expect(probes.map((c) => c.headers.get('Authorization'))).toEqual([
+      'Bearer expired',
+      null,
+    ]);
+    expect(store.getState().auth.status).toBe(AUTH_STATUS.ANONYMOUS);
+  });
+
   it.each([
     ['the network is down', offline],
     ['the server fails', () => json(503, { code: 'SERVICE_UNAVAILABLE' })],

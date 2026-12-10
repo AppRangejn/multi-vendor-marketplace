@@ -16,6 +16,7 @@ import type {
   EventPayload,
 } from '#common/types/domain-event.interface.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
+import { auctionOwnerId } from '#modules/bidding/services/auction-owner.js';
 import type {
   RealtimeMessage,
   RealtimePush,
@@ -28,9 +29,7 @@ const AUCTION_PUBLIC_FIELDS = [
   'currentPrice',
   'minNextBid',
   'bidsCount',
-  'leadingBidderId',
   'endsAt',
-  'winnerId',
   'checkoutDeadline',
 ] as const;
 
@@ -114,12 +113,15 @@ export class NotificationsService {
       case DOMAIN_EVENT.AUCTION_UNSOLD:
       case DOMAIN_EVENT.AUCTION_CHECKOUT_EXPIRED:
       case DOMAIN_EVENT.AUCTION_RELISTED: {
-        const pushes = [
-          push(
-            [WS_ROOM.auction(event.aggregateId), sellerRoom],
-            WS_SERVER_EVENT.AUCTION_UPDATED,
-            pick(p, AUCTION_PUBLIC_FIELDS),
-          ),
+        const pushes: RealtimePush[] = [
+          {
+            ...push(
+              [WS_ROOM.auction(event.aggregateId), sellerRoom],
+              WS_SERVER_EVENT.AUCTION_UPDATED,
+              pick(p, AUCTION_PUBLIC_FIELDS),
+            ),
+            ownerId: auctionOwnerId(p),
+          },
         ];
         const lot = { productId: event.aggregateId };
         const previousLeader = text(p, 'previousLeaderId');

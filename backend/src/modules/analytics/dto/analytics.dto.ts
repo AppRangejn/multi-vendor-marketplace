@@ -172,7 +172,6 @@ export class SellerAuctionSummaryDto {
   @ApiProperty() status: string;
   @ApiProperty() currentPrice: number;
   @ApiProperty() bidsCount: number;
-  @ApiProperty({ nullable: true, type: String }) leadingBidderId: string | null;
   @ApiProperty() endsAt: Date;
 }
 

@@ -28,7 +28,9 @@ const startSessionOnSuccess = async (
   },
 ) => {
   const { data } = await queryFulfilled.catch(() => ({ data: null }));
-  if (data) dispatch(sessionStarted(data));
+  if (!data) return;
+  dispatch(sessionStarted(data));
+  dispatch(baseApi.util.invalidateTags([API_TAG.AUCTIONS]));
 };
 
 type Dispatch = ThunkDispatch<unknown, unknown, UnknownAction>;

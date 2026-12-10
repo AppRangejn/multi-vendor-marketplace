@@ -10,6 +10,7 @@ import { PaginationMetaDto } from '#common/dto/paginated-response.dto.js';
 import { PaginationQueryDto } from '#common/dto/pagination-query.dto.js';
 import type { Auction, Product } from '#generated/prisma/client.js';
 import type { BidWithBidder } from '../repositories/bids.repository.js';
+import { isAuctionMine } from '../services/auction-owner.js';
 import { minNextBid } from '../services/bid-rules.js';
 
 export class PlaceBidDto {
@@ -62,10 +63,11 @@ export class AuctionDto {
   @ApiProperty() currentPrice: number;
   @ApiProperty() minNextBid: number;
   @ApiProperty() bidsCount: number;
-  @ApiProperty({ format: 'uuid', nullable: true, type: String })
-  leadingBidderId: string | null;
-  @ApiProperty({ format: 'uuid', nullable: true, type: String })
-  winnerId: string | null;
+  @ApiProperty({
+    description:
+      'The viewer leads an active auction or won a finished one; false for anonymous viewers',
+  })
+  isMine: boolean;
   @ApiProperty({ nullable: true, type: Date }) checkoutDeadline: Date | null;
   @ApiProperty() startsAt: Date;
   @ApiProperty() endsAt: Date;
@@ -78,6 +80,7 @@ export class AuctionDto {
   static from(
     auction: Auction,
     product: Pick<Product, 'title' | 'sellerId'>,
+    viewerId?: string,
     now = new Date(),
   ): AuctionDto {
     return {
@@ -91,8 +94,7 @@ export class AuctionDto {
       currentPrice: auction.currentPrice,
       minNextBid: minNextBid(auction),
       bidsCount: auction.bidsCount,
-      leadingBidderId: auction.leadingBidderId,
-      winnerId: auction.winnerId,
+      isMine: isAuctionMine(auction, viewerId),
       checkoutDeadline: auction.checkoutDeadline,
       startsAt: auction.startsAt,
       endsAt: auction.endsAt,
@@ -103,8 +105,9 @@ export class AuctionDto {
 }
 
 export class BidderDto {
-  @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ example: 'J***' }) displayName: string;
+  @ApiProperty({ description: 'The bid was placed by the viewer' })
+  isMine: boolean;
 }
 
 export class BidDto {
@@ -114,14 +117,14 @@ export class BidDto {
   @ApiProperty({ type: BidderDto }) bidder: BidderDto;
   @ApiProperty() createdAt: Date;
 
-  static from(bid: BidWithBidder): BidDto {
+  static from(bid: BidWithBidder, viewerId?: string): BidDto {
     return {
       id: bid.id,
       amount: bid.amount,
       round: bid.round,
       bidder: {
-        id: bid.bidder.id,
         displayName: `${bid.bidder.name.charAt(0).toUpperCase()}***`,
+        isMine: viewerId !== undefined && bid.bidder.id === viewerId,
       },
       createdAt: bid.createdAt,
     };

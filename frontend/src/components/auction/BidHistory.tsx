@@ -2,14 +2,12 @@ import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
-import { useAuth } from '@/hooks/useAuth';
 import { useGetBidsQuery } from '@/store/api/auction.api';
 import { formatDateTime } from '@/utils/date';
 import { formatMoney } from '@/utils/money';
 
 export function BidHistory({ productId }: { productId: string }) {
   const { data } = useGetBidsQuery(productId);
-  const { user } = useAuth();
   if (!data) return null;
   if (data.length === 0) {
     return (
@@ -31,7 +29,7 @@ export function BidHistory({ productId }: { productId: string }) {
           }
         >
           <ListItemText
-            primary={bid.bidder.id === user?.id ? 'Ви' : bid.bidder.displayName}
+            primary={bid.bidder.isMine ? 'Ви' : bid.bidder.displayName}
             secondary={formatDateTime(bid.createdAt)}
           />
         </ListItem>

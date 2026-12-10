@@ -16,6 +16,7 @@ export const PAGINATION = {
 
 export const METADATA_KEY = {
   IS_PUBLIC: 'app:is-public',
+  OPTIONAL_AUTH: 'app:optional-auth',
   ROLES: 'app:roles',
   IDEMPOTENT: 'app:idempotent',
   THROTTLE_PER_EMAIL: 'app:throttle-per-email',

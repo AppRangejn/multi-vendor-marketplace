@@ -105,7 +105,6 @@ export interface SellerAuctionSummary {
   status: AuctionStatus;
   currentPrice: number;
   bidsCount: number;
-  leadingBidderId: string | null;
   endsAt: string;
 }
 

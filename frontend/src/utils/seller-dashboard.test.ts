@@ -23,7 +23,6 @@ const dashboard = (): SellerDashboard => ({
       status: 'ACTIVE',
       currentPrice: 10000,
       bidsCount: 1,
-      leadingBidderId: 'buyer-1',
       endsAt: '2026-12-10T10:00:00.000Z',
     },
   ],
@@ -38,14 +37,12 @@ describe('applyAuctionUpdate', () => {
       status: 'ACTIVE',
       currentPrice: 12000,
       bidsCount: 2,
-      leadingBidderId: 'buyer-2',
       endsAt: '2026-12-10T10:05:00.000Z',
     });
     expect(refetch).toBe(false);
     expect(current.activeAuctions[0]).toMatchObject({
       currentPrice: 12000,
       bidsCount: 2,
-      leadingBidderId: 'buyer-2',
       endsAt: '2026-12-10T10:05:00.000Z',
     });
   });

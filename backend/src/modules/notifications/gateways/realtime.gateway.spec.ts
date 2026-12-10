@@ -48,15 +48,19 @@ function setup() {
   );
   let middleware!: (socket: unknown, next: (error?: Error) => void) => void;
   let onRevoked!: (payload: unknown) => void;
+  let onOwnedPush!: (payload: unknown) => void;
   const sockets = new Map<string, unknown>();
+  const rooms = new Map<string, Set<string>>();
   gateway.afterInit({
     use: (fn: typeof middleware) => {
       middleware = fn;
     },
     on: (event: string, fn: typeof onRevoked) => {
       if (event === WS_INTERNAL_EVENT.SESSIONS_REVOKED) onRevoked = fn;
+      if (event === WS_INTERNAL_EVENT.OWNED_PUSH) onOwnedPush = fn;
     },
     sockets,
+    adapter: { rooms },
   } as never);
   const socket = (handshake: object = { auth: {}, headers: {} }) => ({
     connected: true,
@@ -80,7 +84,21 @@ function setup() {
     return client;
   };
   const revoke = (payload: unknown) => onRevoked(payload);
-  return { gateway, tokens, snapshots, socket, handshake, connect, revoke };
+  const place = (room: string, ...ids: string[]) =>
+    rooms.set(room, new Set(ids));
+  const ownedPush = (payload: unknown) => onOwnedPush(payload);
+  return {
+    gateway,
+    tokens,
+    snapshots,
+    socket,
+    handshake,
+    connect,
+    revoke,
+    place,
+    ownedPush,
+    sockets,
+  };
 }
 
 describe('RealtimeGateway', () => {
@@ -274,6 +292,65 @@ describe('RealtimeGateway', () => {
     });
     expect(ack).toMatchObject({ ok: true, userId: 'seller' });
     expect(client.join).toHaveBeenLastCalledWith('seller:seller');
+  });
+
+  it('tells each viewer of an auction whether the lead is theirs', async () => {
+    const { connect, place, ownedPush, sockets, socket } = setup();
+    const leader = await connect('leader', new Date());
+    const anonymous = socket();
+    anonymous.data = { subscriptions: new Set() };
+    sockets.set('anonymous', anonymous);
+    place('auction:lot', 'leader', 'anonymous', 'gone');
+    place('seller:seller', 'leader');
+    const message = {
+      id: 'evt-1',
+      type: 'auction.bid_placed',
+      version: 3,
+      occurredAt: new Date().toISOString(),
+      data: { currentPrice: 1_600 },
+    };
+
+    ownedPush({
+      rooms: ['auction:lot', 'seller:seller'],
+      event: WS_SERVER_EVENT.AUCTION_UPDATED,
+      message,
+      ownerId: 'seller',
+    });
+
+    expect(leader.emit).toHaveBeenCalledTimes(1);
+    expect(leader.emit).toHaveBeenCalledWith(WS_SERVER_EVENT.AUCTION_UPDATED, {
+      ...message,
+      data: { currentPrice: 1_600, isMine: true },
+    });
+    expect(anonymous.emit).toHaveBeenCalledWith(
+      WS_SERVER_EVENT.AUCTION_UPDATED,
+      { ...message, data: { currentPrice: 1_600, isMine: false } },
+    );
+
+    ownedPush({
+      rooms: ['auction:lot'],
+      event: WS_SERVER_EVENT.AUCTION_UPDATED,
+      message,
+      ownerId: null,
+    });
+    expect(leader.emit).toHaveBeenLastCalledWith(
+      WS_SERVER_EVENT.AUCTION_UPDATED,
+      { ...message, data: { currentPrice: 1_600, isMine: false } },
+    );
+  });
+
+  it('builds subscription snapshots for the signed-in viewer', async () => {
+    const { connect, gateway, snapshots } = setup();
+    const client = await connect('viewer', new Date());
+    await gateway.subscribe(client as never, {
+      channel: 'auction',
+      id: PRODUCT_ID,
+    });
+    expect(snapshots.snapshot).toHaveBeenCalledWith(
+      'auction',
+      PRODUCT_ID,
+      'seller',
+    );
   });
 
   it('extends the session when the client sends a fresh token', async () => {

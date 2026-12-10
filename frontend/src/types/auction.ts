@@ -11,8 +11,7 @@ export interface Auction {
   currentPrice: number;
   minNextBid: number;
   bidsCount: number;
-  leadingBidderId: string | null;
-  winnerId: string | null;
+  isMine: boolean;
   checkoutDeadline: string | null;
   startsAt: string;
   endsAt: string;
@@ -24,7 +23,7 @@ export interface Bid {
   id: string;
   amount: number;
   round: number;
-  bidder: { id: string; displayName: string };
+  bidder: { displayName: string; isMine: boolean };
   createdAt: string;
 }
 
@@ -42,9 +41,8 @@ export type AuctionLiveData = Partial<
     | 'currentPrice'
     | 'minNextBid'
     | 'bidsCount'
-    | 'leadingBidderId'
     | 'endsAt'
-    | 'winnerId'
+    | 'isMine'
     | 'checkoutDeadline'
   >
 >;

@@ -27,6 +27,7 @@ import {
 import { AppException } from '#common/exceptions/app.exception.js';
 import type { AuthUser } from '#common/types/auth-user.interface.js';
 import { MetricsService } from '#infrastructure/observability/metrics.service.js';
+import type { OwnedRealtimePush } from '#infrastructure/realtime/realtime.publisher.js';
 import { extractBearerToken } from '#modules/auth/guards/jwt-auth.guard.js';
 import {
   type AccessSession,
@@ -113,6 +114,9 @@ export class RealtimeGateway
   afterInit(namespace: Namespace): void {
     namespace.on(WS_INTERNAL_EVENT.SESSIONS_REVOKED, (payload: unknown) =>
       this.onSessionsRevoked(namespace, payload),
+    );
+    namespace.on(WS_INTERNAL_EVENT.OWNED_PUSH, (push: OwnedRealtimePush) =>
+      this.onOwnedPush(namespace, push),
     );
     namespace.use((socket: RealtimeSocket, next) => {
       this.authenticate(socket).then(
@@ -201,6 +205,7 @@ export class RealtimeGateway
       const snapshot = await this.snapshots.snapshot(
         subscription.channel,
         subscription.id,
+        socket.data.user?.id,
       );
       return { ok: true, room, snapshot, serverTime: new Date().toISOString() };
     } catch (error) {
@@ -285,6 +290,25 @@ export class RealtimeGateway
       return;
     }
     void this.expireSession(socket, session);
+  }
+
+  private onOwnedPush(namespace: Namespace, push: OwnedRealtimePush): void {
+    const recipients = new Set<string>();
+    for (const room of push.rooms) {
+      for (const id of namespace.adapter.rooms.get(room) ?? []) {
+        recipients.add(id);
+      }
+    }
+    for (const id of recipients) {
+      const socket = namespace.sockets.get(id) as RealtimeSocket | undefined;
+      if (!socket) continue;
+      const isMine =
+        push.ownerId !== null && socket.data.user?.id === push.ownerId;
+      socket.emit(push.event, {
+        ...push.message,
+        data: { ...push.message.data, isMine },
+      });
+    }
   }
 
   private onSessionsRevoked(namespace: Namespace, payload: unknown): void {

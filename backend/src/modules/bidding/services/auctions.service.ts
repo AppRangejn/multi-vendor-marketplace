@@ -54,19 +54,19 @@ export class AuctionsService {
     private readonly cache: CacheService,
   ) {}
 
-  async view(productId: string): Promise<AuctionDto> {
+  async view(productId: string, viewerId?: string): Promise<AuctionDto> {
     const auction = await this.requireVisible(productId);
-    return AuctionDto.from(auction, auction.product);
+    return AuctionDto.from(auction, auction.product, viewerId);
   }
 
-  async recentBids(productId: string): Promise<BidDto[]> {
+  async recentBids(productId: string, viewerId?: string): Promise<BidDto[]> {
     const auction = await this.requireVisible(productId);
     const bids = await this.bids.listRound(
       productId,
       auction.round,
       AUCTION_RULES.RECENT_BIDS_LIMIT,
     );
-    return bids.map((bid) => BidDto.from(bid));
+    return bids.map((bid) => BidDto.from(bid, viewerId));
   }
 
   async checkout(
@@ -98,7 +98,9 @@ export class AuctionsService {
       query,
     );
     return paginate(
-      items.map((auction) => AuctionDto.from(auction, auction.product)),
+      items.map((auction) =>
+        AuctionDto.from(auction, auction.product, sellerId),
+      ),
       total,
       query,
     );
@@ -156,7 +158,7 @@ export class AuctionsService {
         tx,
         auctionEvent(DOMAIN_EVENT.AUCTION_RELISTED, updated, sellerId),
       );
-      return AuctionDto.from(updated, auction.product, now);
+      return AuctionDto.from(updated, auction.product, sellerId, now);
     });
     await this.cache.invalidateProduct(productId);
     return result;

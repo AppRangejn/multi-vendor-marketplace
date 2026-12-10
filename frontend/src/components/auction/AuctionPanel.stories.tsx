@@ -19,14 +19,14 @@ const serve = (lot = auction()) =>
           id: 'b2',
           amount: lot.currentPrice,
           round: 1,
-          bidder: { id: 'u2', displayName: 'О***' },
+          bidder: { displayName: 'О***', isMine: false },
           createdAt: new Date().toISOString(),
         },
         {
           id: 'b1',
           amount: lot.startPrice,
           round: 1,
-          bidder: { id: 'u3', displayName: 'І***' },
+          bidder: { displayName: 'І***', isMine: false },
           createdAt: new Date().toISOString(),
         },
       ]);

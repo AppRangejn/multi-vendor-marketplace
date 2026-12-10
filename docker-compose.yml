@@ -145,7 +145,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.16.0
     profiles: [observability]
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -158,7 +158,7 @@ services:
         condition: service_healthy
 
   k6:
-    image: grafana/k6:latest
+    image: grafana/k6:2.4.0
     profiles: [load]
     environment:
       BASE_URL: ${K6_BASE_URL:-http://api:3000}

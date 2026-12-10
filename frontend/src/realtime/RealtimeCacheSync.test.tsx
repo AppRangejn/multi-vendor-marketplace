@@ -34,7 +34,6 @@ const dashboard = (): SellerDashboard => ({
       status: 'ACTIVE',
       currentPrice: 10000,
       bidsCount: 1,
-      leadingBidderId: 'buyer-1',
       endsAt: '2026-12-10T10:00:00.000Z',
     },
   ],

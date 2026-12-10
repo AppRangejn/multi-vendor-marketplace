@@ -24,7 +24,7 @@ export const Accepted: Story = {
         id: 'b1',
         amount,
         round: 1,
-        bidder: { id: 'me', displayName: 'В***' },
+        bidder: { displayName: 'В***', isMine: true },
         createdAt: new Date().toISOString(),
       },
       auction: {

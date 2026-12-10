@@ -90,7 +90,9 @@ export const baseQueryWithReauth: BaseQueryFn<
   if (result.error?.status !== HTTP_UNAUTHORIZED || skipsReauth(args)) {
     return result;
   }
-  return (await refreshSession(api, extraOptions))
-    ? rawBaseQuery(args, api, extraOptions)
-    : result;
+  if (await refreshSession(api, extraOptions)) {
+    return rawBaseQuery(args, api, extraOptions);
+  }
+  const { auth } = api.getState() as { auth: AuthState };
+  return auth.accessToken ? result : rawBaseQuery(args, api, extraOptions);
 };

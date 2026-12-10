@@ -97,13 +97,25 @@ describe('NotificationsService', () => {
         bidderId: 'bob',
         previousLeaderId: 'alice',
         bidId: 'bid-1',
+        status: 'ACTIVE',
+        leadingBidderId: 'bob',
+        winnerId: null,
       }),
     );
     expect(pushes.map((p) => [p.rooms, p.event])).toEqual([
       [['auction:agg-1', 'seller:seller'], WS_SERVER_EVENT.AUCTION_UPDATED],
       [['user:alice'], WS_SERVER_EVENT.NOTIFICATION],
     ]);
-    expect(pushes[0].message.data).not.toHaveProperty('previousLeaderId');
+    expect(pushes[0].ownerId).toBe('bob');
+    for (const field of [
+      'previousLeaderId',
+      'leadingBidderId',
+      'winnerId',
+      'bidderId',
+    ]) {
+      expect(pushes[0].message.data).not.toHaveProperty(field);
+    }
+    expect(pushes[1].ownerId).toBeUndefined();
     expect(pushes[1].message.data).toEqual({
       kind: NOTIFICATION_KIND.AUCTION_OUTBID,
       productId: 'agg-1',
@@ -132,6 +144,8 @@ describe('NotificationsService', () => {
         checkoutDeadline: '2026-06-02T12:00:00.000Z',
       }),
     );
+    expect(won[0].ownerId).toBe('bob');
+    expect(won[0].message.data).not.toHaveProperty('winnerId');
     expect(won[1]).toMatchObject({
       rooms: ['user:bob'],
       message: {

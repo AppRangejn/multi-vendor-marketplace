@@ -24,9 +24,9 @@ export class RealtimeSnapshotsService {
     private readonly auctions: AuctionsService,
   ) {}
 
-  snapshot(channel: WsChannel, id: string): Promise<object> {
+  snapshot(channel: WsChannel, id: string, viewerId?: string): Promise<object> {
     return channel === WS_CHANNEL.AUCTION
-      ? this.auctions.view(id)
+      ? this.auctions.view(id, viewerId)
       : this.product(id);
   }
 

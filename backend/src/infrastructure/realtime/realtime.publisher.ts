@@ -21,6 +21,14 @@ export interface RealtimePush {
   rooms: readonly string[];
   event: WsServerEvent;
   message: RealtimeMessage;
+  ownerId?: string | null;
+}
+
+export interface OwnedRealtimePush {
+  rooms: string[];
+  event: WsServerEvent;
+  message: RealtimeMessage;
+  ownerId: string | null;
 }
 
 @Injectable()
@@ -31,9 +39,19 @@ export class RealtimePublisher {
   ) {}
 
   publish(pushes: readonly RealtimePush[]): void {
-    for (const { rooms, event, message } of pushes) {
+    for (const { rooms, event, message, ownerId } of pushes) {
       if (rooms.length === 0) continue;
-      this.emitter.to([...rooms]).emit(event, message);
+      if (ownerId === undefined) {
+        this.emitter.to([...rooms]).emit(event, message);
+      } else {
+        const owned: OwnedRealtimePush = {
+          rooms: [...rooms],
+          event,
+          message,
+          ownerId,
+        };
+        this.emitter.serverSideEmit(WS_INTERNAL_EVENT.OWNED_PUSH, owned);
+      }
       this.metrics.realtimeMessages.inc({ [METRIC_LABEL.EVENT]: event });
     }
   }
