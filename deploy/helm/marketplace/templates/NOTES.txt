@@ -1,0 +1,22 @@
+{{- $fullname := include "marketplace.fullname" . }}
+Marketplace is deploying into namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+
+Site: {{ .Values.publicUrl }}  (ingress host {{ .Values.ingress.host }})
+{{- else }}
+
+No ingress; reach the site with
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $fullname }}-frontend 8080:8080
+{{- end }}
+
+Watch the rollout:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }} -w
+
+Smoke test (api, worker and frontend → api proxy):
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+{{- if .Values.seed.enabled }}
+
+Admin {{ .Values.seed.adminEmail }}, password:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "marketplace.secretName" . }} -o jsonpath='{.data.SEED_ADMIN_PASSWORD}' | base64 -d
+{{- end }}

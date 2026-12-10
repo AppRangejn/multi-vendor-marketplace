@@ -18,6 +18,7 @@ export const JOB = {
   PAYMENT_TIMEOUT_SWEEP: 'payment.timeout-sweep',
   PAYOUT_SETTLE: 'payout.settle',
   ORDER_PAYMENT_RECONCILE: 'order.payment-reconcile',
+  SELLER_ORDER_AUTO_COMPLETE: 'seller-order.auto-complete',
   QUEUE_REDRIVE_FAILED: 'queue.redrive-failed',
 } as const;
 export type JobName = (typeof JOB)[keyof typeof JOB];
@@ -28,6 +29,7 @@ export const JOB_QUEUE: Readonly<Partial<Record<JobName, QueueName>>> = {
   [JOB.AUCTION_CLOSE_SWEEP]: QUEUE.BIDDING,
   [JOB.AUCTION_CHECKOUT_EXPIRE]: QUEUE.BIDDING,
   [JOB.ORDER_PAYMENT_RECONCILE]: QUEUE.ORDERS,
+  [JOB.SELLER_ORDER_AUTO_COMPLETE]: QUEUE.ORDERS,
   [JOB.QUEUE_REDRIVE_FAILED]: QUEUE.MAINTENANCE,
 };
 

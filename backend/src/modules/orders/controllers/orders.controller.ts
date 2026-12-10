@@ -1,6 +1,16 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
@@ -38,5 +48,21 @@ export class OrdersController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<OrderDto> {
     return this.orders.getForCustomer(user.id, id);
+  }
+
+  @Post(':id/seller-orders/:sellerOrderId/confirm-receipt')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: OrderDto,
+    description: 'The shipped seller order is completed by the buyer',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  confirmReceipt(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('sellerOrderId', ParseUUIDPipe) sellerOrderId: string,
+  ): Promise<OrderDto> {
+    return this.orders.confirmReceipt(user.id, id, sellerOrderId);
   }
 }

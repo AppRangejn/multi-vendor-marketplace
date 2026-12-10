@@ -85,6 +85,20 @@ export const ORDER_PAYMENT_RECONCILE = {
   BATCH_SIZE: 100,
 } as const;
 
+export const SELLER_ORDER_AUTO_COMPLETE = {
+  DEFAULT_DAYS: 14,
+  INTERVAL_MS: 60 * 60_000,
+  BATCH_SIZE: 100,
+} as const;
+
+export const SELLER_ORDER_COMPLETED_BY = {
+  SELLER: 'seller',
+  CUSTOMER: 'customer',
+  AUTO: 'auto',
+} as const;
+export type SellerOrderCompletedBy =
+  (typeof SELLER_ORDER_COMPLETED_BY)[keyof typeof SELLER_ORDER_COMPLETED_BY];
+
 export const ORDER_PAYMENT_RECONCILED = {
   PAID: 'paid',
   FAILED: 'failed',

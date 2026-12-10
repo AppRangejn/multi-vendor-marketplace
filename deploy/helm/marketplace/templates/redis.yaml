@@ -1,0 +1,75 @@
+{{- if .Values.redis.enabled }}
+{{- $component := "redis" }}
+{{- $redis := .Values.redis }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "marketplace.fullname" . }}-{{ $component }}
+  labels:
+    {{- include "marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  serviceName: {{ include "marketplace.fullname" . }}-{{ $component }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "marketplace.selectorLabels" (dict "root" . "component" $component) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "marketplace.selectorLabels" (dict "root" . "component" $component) | nindent 8 }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: {{ $component }}
+          image: {{ $redis.image }}
+          args: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 20
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml $redis.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $redis.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $redis.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "marketplace.fullname" . }}-{{ $component }}
+  labels:
+    {{- include "marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  selector:
+    {{- include "marketplace.selectorLabels" (dict "root" . "component" $component) | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+{{- end }}

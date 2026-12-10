@@ -22,6 +22,11 @@ export interface ChangePasswordArgs {
   newPassword: string;
 }
 
+export interface ConfirmReceiptArgs {
+  orderId: string;
+  sellerOrderId: string;
+}
+
 export interface OpenDisputeArgs {
   sellerOrderId: string;
   reason: string;
@@ -42,6 +47,21 @@ export const accountApi = baseApi.injectEndpoints({
     getOrder: build.query<Order, string>({
       query: (id) => `/orders/${id}`,
       providesTags: (_result, _error, id) => [{ type: API_TAG.ORDERS, id }],
+    }),
+    confirmReceipt: build.mutation<Order, ConfirmReceiptArgs>({
+      query: ({ orderId, sellerOrderId }) => ({
+        url: `/orders/${orderId}/seller-orders/${sellerOrderId}/confirm-receipt`,
+        method: 'POST',
+      }),
+      onQueryStarted: async ({ orderId }, { dispatch, queryFulfilled }) => {
+        const result = await queryFulfilled.catch(() => null);
+        if (!result) return;
+        dispatch(
+          accountApi.util.upsertQueryData('getOrder', orderId, result.data),
+        );
+      },
+      invalidatesTags: (_result, error) =>
+        error ? [] : [{ type: API_TAG.ORDERS, id: 'LIST' }],
     }),
     getDisputes: build.query<Paginated<Dispute>, DisputeListArgs>({
       query: (params) => ({ url: '/disputes', params }),
@@ -95,6 +115,7 @@ export const accountApi = baseApi.injectEndpoints({
 export const {
   useGetOrdersQuery,
   useGetOrderQuery,
+  useConfirmReceiptMutation,
   useGetDisputesQuery,
   useOpenDisputeMutation,
   useCreateReviewMutation,

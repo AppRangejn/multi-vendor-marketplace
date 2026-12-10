@@ -16,11 +16,14 @@ interface ServerState {
   current: Order;
   disputes: Dispute[];
   review?: (request: Request) => Response;
+  confirm?: (request: Request) => Response;
 }
 
 function serve(state: ServerState) {
   return mockServer((request) => {
     const { pathname } = new URL(request.url);
+    if (pathname.endsWith('/confirm-receipt') && state.confirm)
+      return state.confirm(request);
     if (pathname.endsWith('/reviews') && state.review)
       return state.review(request);
     if (pathname.endsWith('/disputes') && request.method === 'POST') {
@@ -54,6 +57,18 @@ function renderDetails() {
   );
   return realtime;
 }
+
+const shipped = () =>
+  order({
+    status: 'SHIPPED',
+    sellerOrders: [
+      sellerOrder({
+        status: 'SHIPPED',
+        completedAt: null,
+        autoCompleteAt: '2026-01-15T10:00:00.000Z',
+      }),
+    ],
+  });
 
 const completed = () =>
   order({
@@ -134,6 +149,69 @@ describe('OrderDetailsPage', () => {
     );
     expect(await screen.findByText(/Спір від/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Відкрити спір' })).toBeNull();
+  });
+
+  it('confirms receipt of a shipped part', async () => {
+    const posted: Request[] = [];
+    const state: ServerState = {
+      current: shipped(),
+      disputes: [],
+      confirm: (request) => {
+        posted.push(request);
+        state.current = order({
+          status: 'COMPLETED',
+          sellerOrders: [sellerOrder()],
+        });
+        return json(200, state.current);
+      },
+    };
+    serve(state);
+    renderDetails();
+    const light = await screen.findByRole('region', { name: 'Світло' });
+    expect(
+      within(light).getByText(/закриється автоматично/),
+    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(
+      within(light).getByRole('button', { name: 'Я отримав товар' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Так, отримав' }),
+    );
+    expect(await screen.findByText('Отримано')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Я отримав товар' }),
+    ).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(new URL(posted[0].url).pathname).toBe(
+      '/api/v1/orders/order-1/seller-orders/so-1/confirm-receipt',
+    );
+    expect(posted[0].method).toBe('POST');
+  });
+
+  it('shows an error when receipt cannot be confirmed', async () => {
+    serve({
+      current: shipped(),
+      disputes: [],
+      confirm: () =>
+        json(409, {
+          statusCode: 409,
+          code: 'CONFLICT',
+          message: 'Замовлення вже закрито',
+        }),
+    });
+    renderDetails();
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Я отримав товар' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Так, отримав' }),
+    );
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('refreshes when the order changes in real time', async () => {

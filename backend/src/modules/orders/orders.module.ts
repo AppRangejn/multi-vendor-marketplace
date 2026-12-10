@@ -12,6 +12,7 @@ import { CheckoutService } from './services/checkout.service.js';
 import { OrderPlacementService } from './services/order-placement.service.js';
 import { OrdersService } from './services/orders.service.js';
 import { RefundsService } from './services/refunds.service.js';
+import { SellerOrderCompletionService } from './services/seller-order-completion.service.js';
 import { SellerOrdersService } from './services/seller-orders.service.js';
 
 @Module({
@@ -30,6 +31,7 @@ import { SellerOrdersService } from './services/seller-orders.service.js';
     OrdersService,
     RefundsService,
     SellerOrdersService,
+    SellerOrderCompletionService,
   ],
   exports: [
     OrderPlacementService,

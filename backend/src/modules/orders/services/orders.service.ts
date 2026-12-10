@@ -9,10 +9,14 @@ import {
   type OrderListDto,
 } from '../dto/order-response.dto.js';
 import { OrdersRepository } from '../repositories/orders.repository.js';
+import { SellerOrderCompletionService } from './seller-order-completion.service.js';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly orders: OrdersRepository) {}
+  constructor(
+    private readonly orders: OrdersRepository,
+    private readonly completion: SellerOrderCompletionService,
+  ) {}
 
   async listForCustomer(
     customerId: string,
@@ -23,7 +27,9 @@ export class OrdersService {
       query,
     );
     return paginate(
-      items.map((order) => OrderDto.from(order)),
+      items.map((order) =>
+        OrderDto.from(order, this.completion.autoCompleteAfterMs),
+      ),
       total,
       query,
     );
@@ -32,7 +38,16 @@ export class OrdersService {
   async getForCustomer(customerId: string, id: string): Promise<OrderDto> {
     const order = await this.orders.findForCustomer(id, customerId);
     if (!order) throw new EntityNotFoundException('Order');
-    return OrderDto.from(order);
+    return OrderDto.from(order, this.completion.autoCompleteAfterMs);
+  }
+
+  async confirmReceipt(
+    customerId: string,
+    orderId: string,
+    sellerOrderId: string,
+  ): Promise<OrderDto> {
+    await this.completion.confirmReceipt(customerId, orderId, sellerOrderId);
+    return this.getForCustomer(customerId, orderId);
   }
 
   async listAll(query: OrderListQueryDto): Promise<AdminOrderListDto> {

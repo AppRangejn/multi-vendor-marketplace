@@ -1,0 +1,34 @@
+{{- $publicUrl := trimSuffix "/" .Values.publicUrl }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "marketplace.fullname" . }}-config
+  labels:
+    {{- include "marketplace.labels" . | nindent 4 }}
+data:
+  NODE_ENV: production
+  LOG_PRETTY: "false"
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  API_PORT: "3000"
+  WORKER_METRICS_PORT: "3001"
+  FRONTEND_URL: {{ $publicUrl | quote }}
+  CORS_ORIGINS: {{ $publicUrl | quote }}
+  GOOGLE_CALLBACK_URL: {{ printf "%s/api/v1/auth/google/callback" $publicUrl | quote }}
+  GOOGLE_CLIENT_ID: {{ .Values.config.googleClientId | quote }}
+  TRUST_PROXY_HOPS: {{ .Values.api.trustProxyHops | quote }}
+  SWAGGER_ENABLED: {{ .Values.config.swaggerEnabled | quote }}
+  COOKIE_SECURE: {{ .Values.config.cookieSecure | quote }}
+  JWT_ACCESS_TTL: {{ .Values.config.jwtAccessTtl | quote }}
+  REFRESH_TOKEN_TTL_DAYS: {{ .Values.config.refreshTokenTtlDays | quote }}
+  PLATFORM_COMMISSION_BPS: {{ .Values.config.platformCommissionBps | quote }}
+  PAYMENT_MOCK_FAILURE_RATE: {{ .Values.config.paymentMockFailureRate | quote }}
+  ORDER_AUTO_COMPLETE_DAYS: {{ .Values.config.orderAutoCompleteDays | quote }}
+  SEARCH_INDEX_PREFIX: {{ .Values.config.searchIndexPrefix | quote }}
+  DATABASE_POOL_MAX: {{ .Values.config.databasePoolMax | quote }}
+  DATABASE_CONNECT_TIMEOUT_MS: {{ .Values.config.databaseConnectTimeoutMs | quote }}
+  OUTBOX_POLL_INTERVAL_MS: {{ .Values.config.outboxPollIntervalMs | quote }}
+  OUTBOX_BATCH_SIZE: {{ .Values.config.outboxBatchSize | quote }}
+  SEED_ADMIN_EMAIL: {{ .Values.seed.adminEmail | quote }}
+  {{- range $key, $value := .Values.config.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

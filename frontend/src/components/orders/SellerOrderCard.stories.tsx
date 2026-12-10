@@ -6,7 +6,12 @@ import { SellerOrderCard } from './SellerOrderCard';
 const meta = {
   title: 'Orders/SellerOrderCard',
   component: SellerOrderCard,
-  args: { sellerOrder: sellerOrder(), disputes: [], now: Date.now() },
+  args: {
+    orderId: 'order-1',
+    sellerOrder: sellerOrder(),
+    disputes: [],
+    now: Date.now(),
+  },
   decorators: [(Story) => <div style={{ width: 640 }}>{Story()}</div>],
 } satisfies Meta<typeof SellerOrderCard>;
 
@@ -39,6 +44,25 @@ export const Processing: Story = {
     await expect(
       within(canvasElement).queryByRole('button', { name: 'Відкрити спір' }),
     ).toBeNull();
+  },
+};
+
+export const Shipped: Story = {
+  args: {
+    sellerOrder: sellerOrder({
+      status: 'SHIPPED',
+      completedAt: null,
+      autoCompleteAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('button', { name: 'Я отримав товар' }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText(/закриється автоматично/),
+    ).toBeInTheDocument();
   },
 };
 

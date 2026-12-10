@@ -2,7 +2,7 @@
 
 Маркетплейс, де кілька продавців торгують в одному каталозі. Покупець оформлює одне замовлення, а система ділить його на підзамовлення, по одному на кожного продавця, і з кожного утримує комісію платформи. Частина товарів продається за фіксованою ціною, частина — через аукціони зі ставками. Залишки, ставки й статуси замовлень оновлюються в реальному часі.
 
-**Стек:** NestJS 12 · Prisma 7 · PostgreSQL 18 · Redis 8 + BullMQ · Meilisearch · Socket.IO · React 19 + RTK Query + MUI · Vitest · k6 · Docker Compose · GitHub Actions.
+**Стек:** NestJS 12 · Prisma 7 · PostgreSQL 18 · Redis 8 + BullMQ · Meilisearch · Socket.IO · React 19 + RTK Query + MUI · Vitest · k6 · Docker Compose · Helm · GitHub Actions.
 
 ## Запуск
 
@@ -57,6 +57,34 @@ cd frontend && npm run dev               # http://localhost:5173
 
 - **dev** — `.env`, копія `.env.example`;
 - **test** — [.env.test](.env.test), закомічений, без секретів. Він накладається поверх `.env`: БД `<name>_test`, Redis db 1, префікс індексу `test`, тож тести не чіпають dev-дані. Порти й облікові дані беруться з `.env` через `${VAR}`, а в CI всі змінні задаються оточенням і мають пріоритет. Якщо назва тестової БД не закінчується на `_test`, тести не стартують.
+
+### Kubernetes (Helm)
+
+Чарт лежить у [deploy/helm/marketplace](deploy/helm/marketplace). Він розгортає api, worker і фронтенд, а за замовчуванням також PostgreSQL, Redis і Meilisearch як StatefulSet з PVC. Кожен із цих трьох можна вимкнути й передати свій URL у `*.external.url`.
+
+```bash
+docker build --target runtime -t <registry>/marketplace-backend:<tag> backend
+docker build --target build   -t <registry>/marketplace-backend-build:<tag> backend
+docker build                  -t <registry>/marketplace-frontend:<tag> frontend
+# push усіх трьох
+
+helm install shop deploy/helm/marketplace -n shop --create-namespace \
+  --set images.backend.repository=<registry>/marketplace-backend,images.backend.tag=<tag> \
+  --set images.migrate.repository=<registry>/marketplace-backend-build,images.migrate.tag=<tag> \
+  --set images.frontend.repository=<registry>/marketplace-frontend,images.frontend.tag=<tag> \
+  --set publicUrl=https://shop.example.com,ingress.host=shop.example.com,config.cookieSecure=true \
+  --set seed.enabled=true
+helm test shop -n shop
+```
+
+- **Ingress.** `/api` і `/socket.io` ідуть напряму в api, решта — у фронтенд. Тому `TRUST_PROXY_HOPS=1`. Socket.IO працює лише через WebSocket, тож sticky sessions між репліками api не потрібні.
+- **Міграції.** `prisma migrate deploy` виконується init-контейнером api і worker з образу `build`, де є Prisma CLI. Паралельні запуски серіалізує advisory lock Prisma. З `seed.enabled` після міграцій у воркері запускається ще й сид. Він ідемпотентний, і воркер стартує вже з товарами в БД, тож пошуковий індекс будується сам.
+- **Секрети.** `JWT_ACCESS_SECRET`, `MEILI_MASTER_KEY`, пароль PostgreSQL і пароль адміна генеруються при першій установці й зберігаються при `helm upgrade`. Свої значення можна задати через `secrets.*` або передати готовий Secret через `secrets.existingSecret`; потрібні ключі перелічені у `values.yaml`. Пароль адміна після сиду: `kubectl -n shop get secret shop-marketplace-secrets -o jsonpath='{.data.SEED_ADMIN_PASSWORD}' | base64 -d`.
+- **Без простою.** api має `maxUnavailable: 0`, readiness на `/health`, liveness по TCP (щоб падіння БД не перезапускало поди) і PDB. api і фронтенд після SIGTERM ще `drainSeconds` (10 с) обслуговують запити, поки ingress прибирає їх з endpoints. Зміна ConfigMap або Secret перезапускає поди через checksum-анотації. HPA для api вмикається через `api.autoscaling.enabled`.
+- **Безпека подів.** Усе працює не від root, з `readOnlyRootFilesystem` (крім PostgreSQL) і без capabilities.
+- **nginx фронтенду.** Адреса API й DNS-резолвер задаються змінними `API_UPSTREAM` і `DNS_RESOLVER` (шаблон nginx-образу). За замовчуванням стоять значення для compose, у кластері чарт підставляє FQDN сервісу api і `kube-dns`.
+
+Перевірено на k3s 1.31 з Traefik. `helm install` проходить, `helm test` перевіряє api, worker, фронтенд і проксі фронтенд → api. При `helm upgrade` згенеровані секрети не змінюються. Під час `rollout restart` api та фронтенду під навантаженням усі 360 запитів через ingress отримали 200, WebSocket-handshake через ingress повертає 101.
 
 ## Архітектура
 
@@ -149,6 +177,7 @@ API і worker можна масштабувати окремо. Окремі м�
 - **Checkout.** Товари сортуються за id (щоб не було дедлоків) і списуються умовним `UPDATE … SET stock = stock - n WHERE stock >= n`. Якщо хоч один рядок не оновився, відкочується все, а клієнт отримує `OUT_OF_STOCK` з переліком товарів. Якщо ціна змінилась, поки покупець дивився на кошик, буде `PRICE_CHANGED`: клієнт передає `expectedTotal`.
 - **Комісія** (`PLATFORM_COMMISSION_BPS`, за замовчуванням 10%) рахується для кожного SellerOrder окремо й зберігається в ньому. Продаж, комісія, повернення й виплати пишуться в ledger. Виплата продавцю — через 14 днів. Частковий refund робиться по товару й кількості, комісія перераховується.
 - **Статуси.** SellerOrder: `PENDING_PAYMENT → NEW → PROCESSING → SHIPPED → COMPLETED`. До відправки можна перейти в `CANCELLED`, а з `NEW`, `PROCESSING`, `SHIPPED` і `COMPLETED` — у `REFUNDED`. `CANCELLED` і `REFUNDED` фінальні. Статус Order обчислюється з дочірніх (`PARTIALLY_SHIPPED` тощо). Переходи захищені оптимістичною версією.
+- **Отримання товару.** `SHIPPED → COMPLETED` робить покупець кнопкою «Я отримав товар» (`POST /orders/:id/seller-orders/:sellerOrderId/confirm-receipt`) або продавець. Якщо ніхто цього не зробив, воркер раз на годину закриває підзамовлення через `ORDER_AUTO_COMPLETE_DAYS` (14) днів після відправки; поки по ньому відкритий спір, автозакриття чекає. Покупець бачить дату автозакриття (`autoCompleteAt`), а подія `seller_order.status_changed` несе `completedBy: seller | customer | auto`.
 - **Ставки.** Рядок аукціону блокується через `FOR UPDATE`. На гарячому рядку конфлікти гарантовані, тому песимістичне блокування тут простіше за оптимістичну версію з ретраями. Перша ставка має бути не нижчою за стартову ціну, кожна наступна — не нижчою за `поточна ціна + крок`. Інші ставки, як і будь-які ставки після дедлайну, відхиляються. Дедлайн порівнюється з годинником БД (`clock_timestamp()`) у момент блокування рядка, а не з годинником клієнта чи сервера застосунку. Раз на 15 с фонова задача закриває прострочені аукціони: зі ставками → `AWAITING_CHECKOUT` на 24 год, без ставок → `UNSOLD`.
 - **Інше.** Відгук може залишити лише покупець з `COMPLETED`-підзамовленням на цей товар. Товари проходять пре-модерацію, заявки продавців схвалює адмін. Спір по підзамовленню адмін закриває повним або частковим поверненням чи відмовою.
 
@@ -257,8 +286,6 @@ npm run load:clean -- bidding
 
 ## Що зробив би інакше / не встиг
 
-- **Підтвердження отримання.** Зараз підзамовлення в `COMPLETED` переводить лише продавець, і тільки після цього покупець може залишити відгук. Варто додати кнопку «отримав» для покупця й автозакриття через N днів після відправки.
 - **Аналітика повернень.** Повернення рахуються в день повернення, а не в день продажу. Так рахує бухгалтерія, і минулі звіти не змінюються, але чиста виручка за окремий день може бути від'ємною. Якщо потрібен когортний погляд «скільки повернули з продажів цього дня», треба окрема read model.
 - **Карантин outbox.** Події з карантину повертаються в роботу SQL-запитом. Для продакшену потрібна адмінка з кнопкою «повторити» та алерт на `outbox_quarantined_events > 0`.
 - **Платежі.** Шлюз — мок, виплати продавцям лише записуються в ledger. Справжня інтеграція (Stripe Connect тощо) потребувала б вебхуків з тією ж inbox-ідемпотентністю.
-- **Kubernetes / Helm** не робив, обмежився docker-compose.

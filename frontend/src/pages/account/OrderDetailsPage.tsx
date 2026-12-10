@@ -96,6 +96,7 @@ export function OrderDetailsPage() {
       {(order.sellerOrders ?? []).map((sellerOrder) => (
         <SellerOrderCard
           key={sellerOrder.id}
+          orderId={order.id}
           sellerOrder={sellerOrder}
           disputes={disputes.data?.items ?? []}
           now={now}

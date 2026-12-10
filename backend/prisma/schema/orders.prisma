@@ -67,6 +67,7 @@ model SellerOrder {
   @@unique([orderId, sellerId])
   @@index([sellerId, status, createdAt(sort: Desc)])
   @@index([status, completedAt])
+  @@index([status, shippedAt])
   @@map("seller_orders")
 }
 

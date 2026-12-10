@@ -1,0 +1,116 @@
+{{- $component := "worker" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "marketplace.fullname" . }}-{{ $component }}
+  labels:
+    {{- include "marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  replicas: {{ .Values.worker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "marketplace.selectorLabels" (dict "root" . "component" $component) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "marketplace.selectorLabels" (dict "root" . "component" $component) | nindent 8 }}
+      annotations:
+        {{- include "marketplace.checksums" . | nindent 8 }}
+        {{- include "marketplace.scrapeAnnotations" (dict "root" . "port" 3001) | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 1000
+        runAsGroup: 1000
+      terminationGracePeriodSeconds: 60
+      {{- if or .Values.migrations.enabled .Values.seed.enabled }}
+      initContainers:
+        {{- if .Values.migrations.enabled }}
+        {{- include "marketplace.migrateContainer" . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.seed.enabled }}
+        - name: seed
+          image: {{ include "marketplace.image" .Values.images.migrate }}
+          imagePullPolicy: {{ .Values.images.migrate.pullPolicy }}
+          command: ["npx", "prisma", "db", "seed"]
+          {{- include "marketplace.backendEnv" . | nindent 10 }}
+          env:
+            - name: HOME
+              value: /tmp
+            - name: npm_config_cache
+              value: /tmp/.npm
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ $component }}
+          image: {{ include "marketplace.image" .Values.images.backend }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          command: ["node", "dist/worker.js"]
+          {{- include "marketplace.backendEnv" . | nindent 10 }}
+          ports:
+            - name: metrics
+              containerPort: 3001
+          startupProbe:
+            tcpSocket:
+              port: metrics
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: metrics
+            periodSeconds: 20
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.worker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "marketplace.fullname" . }}-{{ $component }}
+  labels:
+    {{- include "marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  selector:
+    {{- include "marketplace.selectorLabels" (dict "root" . "component" $component) | nindent 4 }}
+  ports:
+    - name: metrics
+      port: 3001
+      targetPort: metrics

@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { SellerOrderStatus } from '#common/constants/index.js';
+import {
+  DISPUTE_ACTIVE_STATUSES,
+  SELLER_ORDER_STATUS,
+  type SellerOrderStatus,
+} from '#common/constants/index.js';
 import type { Prisma } from '#generated/prisma/client.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
@@ -133,6 +137,20 @@ export class SellerOrdersRepository {
       WHERE id = ${itemId}::uuid AND refunded_quantity + ${quantity} <= quantity
       RETURNING id`;
     return !!item;
+  }
+
+  async findShippedBefore(cutoff: Date, limit: number): Promise<string[]> {
+    const rows = await this.prisma.sellerOrder.findMany({
+      where: {
+        status: SELLER_ORDER_STATUS.SHIPPED,
+        shippedAt: { lte: cutoff },
+        disputes: { none: { status: { in: [...DISPUTE_ACTIVE_STATUSES] } } },
+      },
+      select: { id: true },
+      orderBy: [{ shippedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => row.id);
   }
 
   async statusesOf(

@@ -25,6 +25,7 @@ export interface CustomerSellerOrder {
   shippedAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
+  autoCompleteAt: string | null;
   items: OrderItem[];
   seller: { id: string; storeName: string };
 }

@@ -20,17 +20,20 @@ import type { CustomerSellerOrder, Dispute } from '@/types/order';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { canOpenDispute, disputeDeadline } from '@/utils/disputes';
 import { formatMoney } from '@/utils/money';
+import { ConfirmReceiptDialog } from './ConfirmReceiptDialog';
 import { DisputeDialog } from './DisputeDialog';
 import { ReviewDialog } from './ReviewDialog';
 import { StatusChip } from './StatusChip';
 
 interface SellerOrderCardProps {
+  orderId: string;
   sellerOrder: CustomerSellerOrder;
   disputes: readonly Dispute[];
   now: number;
 }
 
 export function SellerOrderCard({
+  orderId,
   sellerOrder,
   disputes,
   now,
@@ -41,7 +44,9 @@ export function SellerOrderCard({
   } | null>(null);
   const [reviewed, setReviewed] = useState<ReadonlySet<string>>(new Set());
   const [disputeOpen, setDisputeOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const completed = sellerOrder.status === SELLER_ORDER_STATUS.COMPLETED;
+  const shipped = sellerOrder.status === SELLER_ORDER_STATUS.SHIPPED;
   const related = disputes.filter(
     (dispute) => dispute.sellerOrderId === sellerOrder.id,
   );
@@ -160,6 +165,28 @@ export function SellerOrderCard({
           </Typography>
         </Stack>
 
+        {shipped && (
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <Button
+              variant="contained"
+              size="small"
+              onClick={() => setConfirmOpen(true)}
+            >
+              Я отримав товар
+            </Button>
+            {sellerOrder.autoCompleteAt && (
+              <Typography variant="caption" color="text.secondary">
+                Інакше замовлення закриється автоматично{' '}
+                {formatDate(sellerOrder.autoCompleteAt)}
+              </Typography>
+            )}
+          </Stack>
+        )}
+
         {sellerOrder.cancelReason && (
           <Alert severity="info">
             Причина скасування: {sellerOrder.cancelReason}
@@ -213,6 +240,15 @@ export function SellerOrderCard({
             setReviewed((current) => new Set(current).add(reviewing.productId));
             setReviewing(null);
           }}
+        />
+      )}
+      {confirmOpen && (
+        <ConfirmReceiptDialog
+          open
+          orderId={orderId}
+          sellerOrderId={sellerOrder.id}
+          storeName={sellerOrder.seller.storeName}
+          onClose={() => setConfirmOpen(false)}
         />
       )}
       {disputeOpen && (

@@ -13,6 +13,7 @@ import {
 } from '../../src/common/constants/index.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
+import { SellerOrderCompletionService } from '../../src/modules/orders/services/seller-order-completion.service.js';
 import { createTestApp } from '../utils/create-test-app.js';
 import { createTestWorker } from '../utils/create-test-worker.js';
 import { createUser, type TestUser } from '../utils/test-users.js';
@@ -87,6 +88,7 @@ describe('Cart, multi-vendor checkout & seller orders (e2e)', () => {
         aggregateId: { in: [...orders, ...products].map((row) => row.id) },
       },
     });
+    await prisma.dispute.deleteMany({ where: { openedBy: users } });
     await prisma.ledgerEntry.deleteMany({ where: { seller: { user: users } } });
     await prisma.payout.deleteMany({ where: { seller: { user: users } } });
     await prisma.order.deleteMany({ where: { customer: users } });
@@ -566,6 +568,136 @@ describe('Cart, multi-vendor checkout & seller orders (e2e)', () => {
         where: { id: target },
       });
       expect(row).toMatchObject({ status: 'PROCESSING', version: 2 });
+    });
+  });
+
+  describe('receipt confirmation & auto-completion', () => {
+    const DAY = 86_400_000;
+    let receipt: OrderBody;
+
+    const subOf = (body: OrderBody, owner: TestUser) =>
+      body.sellerOrders.find((so) => so.seller.id === owner.id)! as
+        | (SellerOrderBody & {
+            seller: { id: string };
+            autoCompleteAt: string | null;
+            shippedAt: string | null;
+          })
+        | undefined;
+
+    const confirm = (user: TestUser, orderId: string, sellerOrderId: string) =>
+      http()
+        .post(
+          `/api/v1/orders/${orderId}/seller-orders/${sellerOrderId}/confirm-receipt`,
+        )
+        .set(user.auth);
+
+    const ship = async (owner: TestUser, sellerOrderId: string) => {
+      for (const action of ['process', 'ship']) {
+        await http()
+          .post(`/api/v1/seller/orders/${sellerOrderId}/${action}`)
+          .set(owner.auth)
+          .expect(200);
+      }
+    };
+
+    const current = async () =>
+      (
+        await http()
+          .get(`/api/v1/orders/${receipt.id}`)
+          .set(rival.auth)
+          .expect(200)
+      ).body as OrderBody;
+
+    const completionsOf = (sellerOrderId: string) =>
+      prisma.outboxEvent.findMany({
+        where: {
+          eventType: 'seller_order.status_changed',
+          aggregateId: sellerOrderId,
+          payload: { path: ['to'], equals: 'COMPLETED' },
+        },
+      });
+
+    beforeAll(async () => {
+      await product('mug', alpha, 1_500, 10);
+      await product('vase', beta, 3_000, 10);
+      await addToCart(rival, ids.mug, 1).expect(200);
+      await addToCart(rival, ids.vase, 1).expect(200);
+      receipt = (await checkout(rival).expect(201)).body as OrderBody;
+      await markPaid(receipt.id);
+    });
+
+    it('lets the buyer confirm receipt of a shipped sub-order only', async () => {
+      const mug = subOf(receipt, alpha)!;
+      const vase = subOf(receipt, beta)!;
+
+      const early = await confirm(rival, receipt.id, mug.id).expect(409);
+      expect(early.body.code).toBe(ERROR_CODE.INVALID_STATUS_TRANSITION);
+
+      await ship(alpha, mug.id);
+      await ship(beta, vase.id);
+      const shipped = subOf(await current(), alpha)!;
+      expect(
+        new Date(shipped.autoCompleteAt!).getTime() -
+          new Date(shipped.shippedAt!).getTime(),
+      ).toBe(14 * DAY);
+
+      await confirm(buyer, receipt.id, mug.id).expect(404);
+      await confirm(rival, randomUUID(), mug.id).expect(404);
+      await confirm(alpha, receipt.id, mug.id).expect(404);
+      await confirm(admin, receipt.id, mug.id).expect(403);
+
+      const confirmed = (await confirm(rival, receipt.id, mug.id).expect(200))
+        .body as OrderBody;
+      expect(subOf(confirmed, alpha)).toMatchObject({
+        status: 'COMPLETED',
+        autoCompleteAt: null,
+      });
+      expect(confirmed.status).toBe('SHIPPED');
+
+      const again = await confirm(rival, receipt.id, mug.id).expect(409);
+      expect(again.body.code).toBe(ERROR_CODE.INVALID_STATUS_TRANSITION);
+
+      const events = await completionsOf(mug.id);
+      expect(events).toHaveLength(1);
+      expect(events[0].payload).toMatchObject({
+        completedBy: 'customer',
+        customerId: rival.id,
+        orderStatus: 'SHIPPED',
+      });
+    });
+
+    it('auto-completes an overdue sub-order unless a dispute is open', async () => {
+      const vase = subOf(receipt, beta)!;
+      const completion = app.get(SellerOrderCompletionService);
+
+      await http()
+        .post('/api/v1/disputes')
+        .set(rival.auth)
+        .send({ sellerOrderId: vase.id, reason: 'The vase never arrived' })
+        .expect(201);
+      await prisma.sellerOrder.update({
+        where: { id: vase.id },
+        data: { shippedAt: new Date(Date.now() - 15 * DAY) },
+      });
+
+      await expect(completion.completeOverdue()).resolves.toBe(0);
+      expect(subOf(await current(), beta)!.status).toBe('SHIPPED');
+
+      await prisma.dispute.updateMany({
+        where: { sellerOrderId: vase.id },
+        data: { status: 'RESOLVED', resolution: 'REJECTED' },
+      });
+      await completion.completeOverdue();
+
+      const after = await current();
+      expect(subOf(after, beta)!.status).toBe('COMPLETED');
+      expect(after.status).toBe('COMPLETED');
+      const events = await completionsOf(vase.id);
+      expect(events).toHaveLength(1);
+      expect(events[0].payload).toMatchObject({ completedBy: 'auto' });
+
+      await completion.completeOverdue();
+      expect(await completionsOf(vase.id)).toHaveLength(1);
     });
   });
 

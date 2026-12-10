@@ -1,0 +1,169 @@
+nameOverride: ''
+fullnameOverride: ''
+clusterDomain: cluster.local
+imagePullSecrets: []
+
+# Public origin of the site; becomes FRONTEND_URL, CORS_ORIGINS and the Google callback base.
+publicUrl: http://marketplace.local
+
+images:
+  # `docker build --target runtime ./backend`
+  backend:
+    repository: multi-vendor-marketplace-backend
+    tag: local
+    pullPolicy: IfNotPresent
+  # `docker build --target build ./backend` — carries the Prisma CLI for migrations and seed
+  migrate:
+    repository: multi-vendor-marketplace-backend
+    tag: build
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: multi-vendor-marketplace-frontend
+    tag: local
+    pullPolicy: IfNotPresent
+
+config:
+  logLevel: info
+  swaggerEnabled: false
+  # true once the site is served over HTTPS
+  cookieSecure: false
+  jwtAccessTtl: 15m
+  refreshTokenTtlDays: 7
+  googleClientId: ''
+  platformCommissionBps: 1000
+  paymentMockFailureRate: 0
+  orderAutoCompleteDays: 14
+  searchIndexPrefix: prod
+  databasePoolMax: 10
+  databaseConnectTimeoutMs: 5000
+  outboxPollIntervalMs: 200
+  outboxBatchSize: 100
+  # any other variable from .env.example
+  extraEnv: {}
+
+# Values left empty are generated on first install and kept on upgrade.
+# With existingSecret set, the chart creates no Secret; that one must hold the keys
+# JWT_ACCESS_SECRET, MEILI_MASTER_KEY, GOOGLE_CLIENT_SECRET, DATABASE_URL, REDIS_URL, MEILI_URL,
+# POSTGRES_PASSWORD (bundled PostgreSQL) and SEED_ADMIN_PASSWORD (seed job).
+secrets:
+  existingSecret: ''
+  jwtAccessSecret: ''
+  meiliMasterKey: ''
+  googleClientSecret: ''
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+# api and frontend pods keep serving this long after SIGTERM while the ingress drops them from its endpoints
+drainSeconds: 10
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+api:
+  replicaCount: 2
+  # hops in front of the API whose X-Forwarded-For is trusted: the ingress controller
+  trustProxyHops: 1
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+worker:
+  replicaCount: 1
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+migrations:
+  # `prisma migrate deploy` as an init container of the api and worker pods
+  enabled: true
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+# Init container of the worker, after migrations: admin account and demo data.
+# Idempotent (existing users and products are left as they are); the worker then indexes the products for search.
+seed:
+  enabled: false
+  adminEmail: admin@marketplace.local
+  adminPassword: ''
+
+frontend:
+  replicaCount: 2
+  # nginx needs a resolver to re-resolve the API service; kube-dns answers for every namespace
+  dnsResolver: kube-dns.kube-system.svc.cluster.local
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+ingress:
+  enabled: true
+  className: ''
+  annotations: {}
+  host: marketplace.local
+  tls: []
+  #  - secretName: marketplace-tls
+  #    hosts: [marketplace.local]
+
+metrics:
+  # prometheus.io/* annotations on the api and worker pods
+  scrapeAnnotations: true
+
+postgresql:
+  enabled: true
+  image: postgres:18-alpine
+  user: marketplace
+  database: marketplace
+  password: ''
+  storage: 8Gi
+  storageClass: ''
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  # used when enabled is false
+  external:
+    url: ''
+
+redis:
+  enabled: true
+  image: redis:8-alpine
+  storage: 2Gi
+  storageClass: ''
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 512Mi }
+  external:
+    url: ''
+
+meilisearch:
+  enabled: true
+  image: getmeili/meilisearch:v1.60
+  storage: 4Gi
+  storageClass: ''
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  external:
+    url: ''

@@ -70,10 +70,26 @@ export class OrderSellerDto {
 
 export class CustomerSellerOrderDto extends SellerOrderBaseDto {
   @ApiProperty({ type: OrderSellerDto }) seller: OrderSellerDto;
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description:
+      'When a shipped seller order is completed automatically unless the buyer confirms receipt earlier',
+  })
+  autoCompleteAt: Date | null;
 
-  static from(row: SellerOrderRow): CustomerSellerOrderDto {
+  static from(
+    row: SellerOrderRow,
+    autoCompleteAfterMs?: number,
+  ): CustomerSellerOrderDto {
     return Object.assign(baseOf(row), {
       seller: { id: row.seller.userId, storeName: row.seller.storeName },
+      autoCompleteAt:
+        row.status === SELLER_ORDER_STATUS.SHIPPED &&
+        row.shippedAt &&
+        autoCompleteAfterMs !== undefined
+          ? new Date(row.shippedAt.getTime() + autoCompleteAfterMs)
+          : null,
     });
   }
 }
@@ -139,10 +155,10 @@ export class OrderDto extends OrderBaseDto {
   @ApiProperty({ type: [CustomerSellerOrderDto] })
   sellerOrders: CustomerSellerOrderDto[];
 
-  static from(order: OrderWithDetails): OrderDto {
+  static from(order: OrderWithDetails, autoCompleteAfterMs?: number): OrderDto {
     return Object.assign(orderBaseOf(order), {
       sellerOrders: order.sellerOrders.map((row) =>
-        CustomerSellerOrderDto.from(row),
+        CustomerSellerOrderDto.from(row, autoCompleteAfterMs),
       ),
     });
   }

@@ -5,6 +5,7 @@ import {
   DURATION_UNIT_SECONDS,
   NODE_ENV,
   OUTBOX_DEFAULTS,
+  SELLER_ORDER_AUTO_COMPLETE,
 } from '#common/constants/index.js';
 
 const strictBool = () =>
@@ -68,6 +69,11 @@ const envObjectSchema = z.object({
     .max(10_000)
     .default(DEFAULT_COMMISSION_BPS),
   PAYMENT_MOCK_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),
+  ORDER_AUTO_COMPLETE_DAYS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(SELLER_ORDER_AUTO_COMPLETE.DEFAULT_DAYS),
   OUTBOX_POLL_INTERVAL_MS: z.coerce
     .number()
     .int()

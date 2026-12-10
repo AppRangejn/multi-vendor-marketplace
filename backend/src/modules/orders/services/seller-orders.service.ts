@@ -6,6 +6,7 @@ import {
   REFUND_KIND,
   SELLER_CANCELLABLE_STATUSES,
   SELLER_ORDER_ACTION,
+  SELLER_ORDER_COMPLETED_BY,
   SELLER_ORDER_STATUS,
   type SellerOrderStatus,
 } from '#common/constants/index.js';
@@ -143,6 +144,9 @@ export class SellerOrdersService {
           from: current.status,
           to,
           orderStatus,
+          ...(to === SELLER_ORDER_STATUS.COMPLETED
+            ? { completedBy: SELLER_ORDER_COMPLETED_BY.SELLER }
+            : {}),
           ...(reason ? { reason } : {}),
         },
       });
