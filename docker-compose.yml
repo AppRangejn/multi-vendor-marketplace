@@ -99,7 +99,7 @@ services:
     <<: *backend
     command: ['node', 'dist/main.js']
     ports:
-      - '${API_PORT:-3000}:3000'
+      - '127.0.0.1:${API_PORT:-3000}:3000'
     environment:
       <<: *backend-env
       API_PORT: '3000'
