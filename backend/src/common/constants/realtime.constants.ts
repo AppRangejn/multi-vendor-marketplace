@@ -18,6 +18,15 @@ export const WS_SERVER_EVENT = {
 export type WsServerEvent =
   (typeof WS_SERVER_EVENT)[keyof typeof WS_SERVER_EVENT];
 
+export const WS_INTERNAL_EVENT = {
+  SESSIONS_REVOKED: 'internal:sessions-revoked',
+} as const;
+
+export interface SessionsRevokedPayload {
+  userId: string;
+  revokedBefore: string;
+}
+
 export const WS_CHANNEL = {
   PRODUCT: 'product',
   AUCTION: 'auction',

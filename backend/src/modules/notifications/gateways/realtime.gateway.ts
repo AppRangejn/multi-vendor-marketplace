@@ -14,8 +14,10 @@ import {
   ERROR_CODE,
   type ErrorCode,
   ROLE,
+  type SessionsRevokedPayload,
   WS_CHANNEL,
   WS_CLIENT_EVENT,
+  WS_INTERNAL_EVENT,
   WS_LIMITS,
   WS_NAMESPACE,
   WS_ROOM,
@@ -109,6 +111,9 @@ export class RealtimeGateway
   ) {}
 
   afterInit(namespace: Namespace): void {
+    namespace.on(WS_INTERNAL_EVENT.SESSIONS_REVOKED, (payload: unknown) =>
+      this.onSessionsRevoked(namespace, payload),
+    );
     namespace.use((socket: RealtimeSocket, next) => {
       this.authenticate(socket).then(
         () => next(),
@@ -282,20 +287,42 @@ export class RealtimeGateway
     void this.expireSession(socket, session);
   }
 
+  private onSessionsRevoked(namespace: Namespace, payload: unknown): void {
+    const { userId, revokedBefore } = (payload ??
+      {}) as Partial<SessionsRevokedPayload>;
+    const cutoff = new Date(revokedBefore ?? Number.NaN).getTime();
+    if (typeof userId !== 'string' || Number.isNaN(cutoff)) return;
+    for (const socket of namespace.sockets.values() as Iterable<RealtimeSocket>) {
+      const { session } = socket.data;
+      if (session?.user.id !== userId) continue;
+      if (session.issuedAt.getTime() >= cutoff) continue;
+      clearTimeout(socket.data.sessionTimer);
+      socket.data.sessionTimer = undefined;
+      void this.leavePrivateRooms(socket, session);
+    }
+  }
+
+  private async leavePrivateRooms(
+    socket: RealtimeSocket,
+    session: AccessSession,
+  ): Promise<boolean> {
+    const { user } = session;
+    socket.data.session = undefined;
+    socket.data.user = undefined;
+    const stillSignedOut = () =>
+      socket.connected && socket.data.session === undefined;
+
+    await socket.leave(WS_ROOM.user(user.id));
+    if (!stillSignedOut()) return false;
+    await socket.leave(WS_ROOM.seller(user.id));
+    return stillSignedOut();
+  }
+
   private async expireSession(
     socket: RealtimeSocket,
     session: AccessSession,
   ): Promise<void> {
-    const { user } = session;
-    socket.data.session = undefined;
-    socket.data.user = undefined;
-    const stillExpired = () =>
-      socket.connected && socket.data.session === undefined;
-
-    await socket.leave(WS_ROOM.user(user.id));
-    if (!stillExpired()) return;
-    await socket.leave(WS_ROOM.seller(user.id));
-    if (!stillExpired()) return;
+    if (!(await this.leavePrivateRooms(socket, session))) return;
     socket.emit(WS_SERVER_EVENT.SESSION_EXPIRED, {
       code: ERROR_CODE.ACCESS_TOKEN_INVALID,
       expiredAt: session.expiresAt.toISOString(),

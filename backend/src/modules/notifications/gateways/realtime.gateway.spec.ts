@@ -1,6 +1,7 @@
 import {
   ERROR_CODE,
   ROLE,
+  WS_INTERNAL_EVENT,
   WS_LIMITS,
   WS_SERVER_EVENT,
 } from '#common/constants/index.js';
@@ -28,6 +29,7 @@ const session = (
   ttlMs = SESSION_MS,
 ) => ({
   user: { id, email: `${id}@example.com`, roles },
+  issuedAt: new Date(),
   expiresAt: new Date(Date.now() + ttlMs),
 });
 
@@ -45,10 +47,16 @@ function setup() {
     metrics as unknown as MetricsService,
   );
   let middleware!: (socket: unknown, next: (error?: Error) => void) => void;
+  let onRevoked!: (payload: unknown) => void;
+  const sockets = new Map<string, unknown>();
   gateway.afterInit({
     use: (fn: typeof middleware) => {
       middleware = fn;
     },
+    on: (event: string, fn: typeof onRevoked) => {
+      if (event === WS_INTERNAL_EVENT.SESSIONS_REVOKED) onRevoked = fn;
+    },
+    sockets,
   } as never);
   const socket = (handshake: object = { auth: {}, headers: {} }) => ({
     connected: true,
@@ -60,7 +68,19 @@ function setup() {
   });
   const handshake = (client: ReturnType<typeof socket>) =>
     new Promise<Error | undefined>((resolve) => middleware(client, resolve));
-  return { gateway, tokens, snapshots, socket, handshake };
+  const connect = async (id: string, issuedAt: Date) => {
+    tokens.verifyAccessSession.mockResolvedValueOnce({
+      ...session(),
+      issuedAt,
+    });
+    const client = socket({ auth: { token: id }, headers: {} });
+    await handshake(client);
+    await gateway.handleConnection(client as never);
+    sockets.set(id, client);
+    return client;
+  };
+  const revoke = (payload: unknown) => onRevoked(payload);
+  return { gateway, tokens, snapshots, socket, handshake, connect, revoke };
 }
 
 describe('RealtimeGateway', () => {
@@ -206,6 +226,54 @@ describe('RealtimeGateway', () => {
       WS_SERVER_EVENT.SESSION_EXPIRED,
       expect.objectContaining({ code: ERROR_CODE.ACCESS_TOKEN_INVALID }),
     );
+  });
+
+  it('silently drops private rooms of sessions issued before a revocation', async () => {
+    vi.useFakeTimers();
+    const { connect, revoke } = setup();
+    const cutoff = new Date();
+    const stale = await connect('stale', new Date(cutoff.getTime() - 1));
+    const fresh = await connect('fresh', cutoff);
+    await stale.join.mock.results[0]?.value;
+
+    revoke({ userId: 'seller', revokedBefore: cutoff.toISOString() });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stale.leave.mock.calls).toEqual([
+      ['user:seller'],
+      ['seller:seller'],
+    ]);
+    expect(stale.data.session).toBeUndefined();
+    expect(stale.data.sessionTimer).toBeUndefined();
+    expect(stale.emit).not.toHaveBeenCalled();
+    expect(fresh.leave).not.toHaveBeenCalled();
+    expect(fresh.data.session).toBeDefined();
+
+    await vi.advanceTimersByTimeAsync(SESSION_MS);
+    expect(stale.emit).not.toHaveBeenCalled();
+  });
+
+  it('ignores revocations for other users or malformed payloads', async () => {
+    const { connect, revoke } = setup();
+    const client = await connect('a', new Date(Date.now() - 1_000));
+    revoke({ userId: 'someone-else', revokedBefore: new Date().toISOString() });
+    revoke({ userId: 'seller', revokedBefore: 'not-a-date' });
+    revoke(null);
+    expect(client.leave).not.toHaveBeenCalled();
+    expect(client.data.session).toBeDefined();
+  });
+
+  it('lets a revoked connection sign in again with a fresh token', async () => {
+    const { gateway, connect, revoke, tokens } = setup();
+    const client = await connect('a', new Date(Date.now() - 1_000));
+    revoke({ userId: 'seller', revokedBefore: new Date().toISOString() });
+    await vi.waitFor(() => expect(client.leave).toHaveBeenCalledTimes(2));
+    tokens.verifyAccessSession.mockResolvedValueOnce(session());
+    const ack = await gateway.reauthenticate(client as never, {
+      token: 'fresh',
+    });
+    expect(ack).toMatchObject({ ok: true, userId: 'seller' });
+    expect(client.join).toHaveBeenLastCalledWith('seller:seller');
   });
 
   it('extends the session when the client sends a fresh token', async () => {

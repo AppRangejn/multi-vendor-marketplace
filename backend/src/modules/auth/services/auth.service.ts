@@ -122,6 +122,7 @@ export class AuthService {
       }
       return this.tokens.replaceAllRefreshTokens(user.id, meta, tx);
     });
+    await this.tokens.revokeAccessTokens(user.id, new Date());
     return {
       response: await this.buildResponse({ ...user, passwordHash }),
       refreshToken,

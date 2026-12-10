@@ -34,6 +34,7 @@ function setup() {
     issueRefreshToken: vi.fn().mockResolvedValue('refresh'),
     rotateRefreshToken: vi.fn(),
     replaceAllRefreshTokens: vi.fn().mockResolvedValue('fresh-refresh'),
+    revokeAccessTokens: vi.fn(),
   };
   const tx = { name: 'tx' };
   const prisma = {
@@ -191,6 +192,13 @@ describe('AuthService', () => {
       );
       expect(session.refreshToken).toBe('fresh-refresh');
       expect(session.response.user.hasPassword).toBe(true);
+      expect(tokens.revokeAccessTokens).toHaveBeenCalledWith(
+        'user-1',
+        expect.any(Date),
+      );
+      expect(
+        tokens.revokeAccessTokens.mock.invocationCallOrder[0],
+      ).toBeLessThan(tokens.signAccessToken.mock.invocationCallOrder[0]!);
     });
 
     it('sets a first password without the current one', async () => {
@@ -221,6 +229,7 @@ describe('AuthService', () => {
         ),
       ).rejects.toMatchObject({ code: ERROR_CODE.CONFLICT });
       expect(tokens.replaceAllRefreshTokens).not.toHaveBeenCalled();
+      expect(tokens.revokeAccessTokens).not.toHaveBeenCalled();
     });
   });
 });

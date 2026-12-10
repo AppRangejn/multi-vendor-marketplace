@@ -4,6 +4,7 @@ import { ERROR_CODE, ROLE } from '#common/constants/index.js';
 import type { Env } from '#config/env.schema.js';
 import type { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { RefreshTokensRepository } from '../repositories/refresh-tokens.repository.js';
+import type { AccessRevocationService } from './access-revocation.service.js';
 import { hashRefreshToken, TokenService } from './token.service.js';
 
 const SECRET = 'x'.repeat(32);
@@ -33,6 +34,10 @@ function setup() {
   const prisma = {
     $transaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})),
   };
+  const revocation = {
+    isRevoked: vi.fn().mockResolvedValue(false),
+    revokeIssuedBefore: vi.fn(),
+  };
   const jwt = new JwtService({
     secret: SECRET,
     signOptions: { expiresIn: 900 },
@@ -42,8 +47,9 @@ function setup() {
     config,
     prisma as unknown as PrismaService,
     repo as unknown as RefreshTokensRepository,
+    revocation as unknown as AccessRevocationService,
   );
-  return { service, repo, jwt };
+  return { service, repo, jwt, revocation };
 }
 
 describe('TokenService', () => {
@@ -92,6 +98,46 @@ describe('TokenService', () => {
     await expect(service.verifyAccessToken(token)).rejects.toMatchObject({
       code: ERROR_CODE.ACCESS_TOKEN_INVALID,
     });
+  });
+
+  it('rejects an access token issued before a revocation', async () => {
+    const { service, revocation } = setup();
+    const user = { id: 'user-1', email: 'a@b.c', roles: [ROLE.CUSTOMER] };
+    const before = Date.now();
+    const { accessToken } = await service.signAccessToken(user);
+    revocation.isRevoked.mockResolvedValue(true);
+    await expect(service.verifyAccessToken(accessToken)).rejects.toMatchObject({
+      code: ERROR_CODE.ACCESS_TOKEN_INVALID,
+    });
+    const [userId, issuedAt] = revocation.isRevoked.mock.calls[0] as [
+      string,
+      Date,
+    ];
+    expect(userId).toBe('user-1');
+    expect(issuedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(issuedAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('falls back to the second-precision iat for older tokens', async () => {
+    const { service, jwt, revocation } = setup();
+    const token = await jwt.signAsync({
+      sub: 'user-1',
+      email: 'a@b.c',
+      roles: [ROLE.CUSTOMER],
+    });
+    const session = await service.verifyAccessSession(token);
+    expect(session.issuedAt.getTime() % 1000).toBe(0);
+    expect(revocation.isRevoked).toHaveBeenCalledWith(
+      'user-1',
+      session.issuedAt,
+    );
+  });
+
+  it('delegates access token revocation', async () => {
+    const { service, revocation } = setup();
+    const at = new Date();
+    await service.revokeAccessTokens('user-1', at);
+    expect(revocation.revokeIssuedBefore).toHaveBeenCalledWith('user-1', at);
   });
 
   it('stores only the hash of an issued refresh token', async () => {

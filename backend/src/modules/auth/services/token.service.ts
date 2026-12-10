@@ -12,19 +12,24 @@ import type { Env } from '#config/env.schema.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
 import { RefreshTokensRepository } from '../repositories/refresh-tokens.repository.js';
+import { AccessRevocationService } from './access-revocation.service.js';
 
 interface AccessTokenPayload {
   sub: string;
   email: string;
   roles: Role[];
+  iatMs: number;
 }
 
-interface VerifiedAccessTokenPayload extends AccessTokenPayload {
+interface VerifiedAccessTokenPayload extends Omit<AccessTokenPayload, 'iatMs'> {
+  iat: number;
   exp: number;
+  iatMs?: number;
 }
 
 export interface AccessSession {
   user: AuthUser;
+  issuedAt: Date;
   expiresAt: Date;
 }
 
@@ -48,7 +53,9 @@ const isAccessTokenPayload = (
   const payload = value as Partial<VerifiedAccessTokenPayload> | null;
   return (
     typeof payload?.sub === 'string' &&
+    typeof payload.iat === 'number' &&
     typeof payload.exp === 'number' &&
+    (payload.iatMs === undefined || typeof payload.iatMs === 'number') &&
     typeof payload.email === 'string' &&
     Array.isArray(payload.roles) &&
     payload.roles.every((role) => KNOWN_ROLES.has(role))
@@ -65,6 +72,7 @@ export class TokenService {
     private readonly config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
     private readonly refreshTokens: RefreshTokensRepository,
+    private readonly revocation: AccessRevocationService,
   ) {}
 
   get refreshTokenTtlMs(): number {
@@ -78,6 +86,7 @@ export class TokenService {
       sub: user.id,
       email: user.email,
       roles: user.roles,
+      iatMs: Date.now(),
     };
     return {
       accessToken: await this.jwt.signAsync(payload),
@@ -97,10 +106,19 @@ export class TokenService {
       throw this.invalidAccessToken();
     }
     if (!isAccessTokenPayload(payload)) throw this.invalidAccessToken();
+    const issuedAt = new Date(payload.iatMs ?? payload.iat * 1000);
+    if (await this.revocation.isRevoked(payload.sub, issuedAt)) {
+      throw this.invalidAccessToken();
+    }
     return {
       user: { id: payload.sub, email: payload.email, roles: payload.roles },
+      issuedAt,
       expiresAt: new Date(payload.exp * 1000),
     };
+  }
+
+  revokeAccessTokens(userId: string, issuedBefore: Date): Promise<void> {
+    return this.revocation.revokeIssuedBefore(userId, issuedBefore);
   }
 
   async issueRefreshToken(

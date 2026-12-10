@@ -11,6 +11,7 @@ export const AUTH = {
   EMAIL_VERIFICATION_TOKEN_BYTES: 32,
   EMAIL_VERIFICATION_TTL_MS: 24 * 60 * 60_000,
   FRONTEND_VERIFY_EMAIL_PATH: '/verify-email',
+  ACCESS_REVOCATION_KEY_PREFIX: 'auth:access-revoked-before',
 } as const;
 
 export const DURATION_PATTERN = /^(\d+)([smhd])$/;

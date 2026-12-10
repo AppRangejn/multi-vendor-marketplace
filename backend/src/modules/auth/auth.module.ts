@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_NAME, AUTH } from '#common/constants/index.js';
 import type { Env } from '#config/env.schema.js';
+import { RealtimePublisherModule } from '#infrastructure/realtime/realtime-publisher.module.js';
 import { UsersModule } from '#modules/users/users.module.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { EmailVerificationController } from './controllers/email-verification.controller.js';
@@ -13,6 +14,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
 import { AuthIdentitiesRepository } from './repositories/auth-identities.repository.js';
 import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
+import { AccessRevocationService } from './services/access-revocation.service.js';
 import { AuthService } from './services/auth.service.js';
 import { EmailVerificationService } from './services/email-verification.service.js';
 import { GoogleAuthService } from './services/google-auth.service.js';
@@ -25,6 +27,7 @@ import {
 @Module({
   imports: [
     UsersModule,
+    RealtimePublisherModule,
     PassportModule.register({ session: false }),
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -50,6 +53,7 @@ import {
   providers: [
     AuthService,
     TokenService,
+    AccessRevocationService,
     GoogleAuthService,
     RefreshTokensRepository,
     AuthIdentitiesRepository,

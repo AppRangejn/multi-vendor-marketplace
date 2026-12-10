@@ -3,6 +3,8 @@ import type { Emitter } from '@socket.io/redis-emitter';
 import {
   DI_TOKEN,
   METRIC_LABEL,
+  type SessionsRevokedPayload,
+  WS_INTERNAL_EVENT,
   type WsServerEvent,
 } from '#common/constants/index.js';
 import { MetricsService } from '#infrastructure/observability/metrics.service.js';
@@ -34,5 +36,13 @@ export class RealtimePublisher {
       this.emitter.to([...rooms]).emit(event, message);
       this.metrics.realtimeMessages.inc({ [METRIC_LABEL.EVENT]: event });
     }
+  }
+
+  revokeSessions(userId: string, revokedBefore: Date): void {
+    const payload: SessionsRevokedPayload = {
+      userId,
+      revokedBefore: revokedBefore.toISOString(),
+    };
+    this.emitter.serverSideEmit(WS_INTERNAL_EVENT.SESSIONS_REVOKED, payload);
   }
 }
