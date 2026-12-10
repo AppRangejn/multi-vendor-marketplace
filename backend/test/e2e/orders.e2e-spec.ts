@@ -513,7 +513,9 @@ describe('Cart, multi-vendor checkout & seller orders (e2e)', () => {
       const ledger = await prisma.ledgerEntry.findMany({
         where: { sellerOrderId: betaOrder },
       });
-      expect(ledger.map((e) => [e.type, e.amount]).sort(byText)).toEqual(
+      expect(
+        ledger.map((e) => [e.type, Number(e.amount)]).sort(byText),
+      ).toEqual(
         [
           [
             'COMMISSION_REVERSAL',

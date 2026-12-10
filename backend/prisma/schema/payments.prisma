@@ -41,7 +41,7 @@ model LedgerEntry {
   payoutId          String?         @map("payout_id") @db.Uuid
   sellerOrderItemId String?         @map("seller_order_item_id") @db.Uuid
   type              LedgerEntryType
-  amount            Int
+  amount            BigInt
   currency          String          @default("UAH") @db.Char(3)
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -60,7 +60,7 @@ model LedgerEntry {
 model Payout {
   id        String       @id @default(uuid(7)) @db.Uuid
   sellerId  String       @map("seller_id") @db.Uuid
-  amount    Int
+  amount    BigInt
   currency  String       @default("UAH") @db.Char(3)
   status    PayoutStatus @default(PENDING)
   paidAt    DateTime?    @map("paid_at") @db.Timestamptz(3)

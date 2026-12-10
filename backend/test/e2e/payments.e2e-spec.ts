@@ -170,7 +170,7 @@ describe('Payments saga, ledger, refunds & payouts (e2e)', () => {
 
   const ledgerOf = async (sellerOrderId: string) =>
     (await prisma.ledgerEntry.findMany({ where: { sellerOrderId } }))
-      .map((e) => [e.type, e.amount] as const)
+      .map((e) => [e.type, Number(e.amount)] as const)
       .sort(byText);
 
   const subOrder = (order: OrderBody, owner: TestUser) =>
@@ -469,7 +469,7 @@ describe('Payments saga, ledger, refunds & payouts (e2e)', () => {
       where: { sellerOrderId: alphaOrderId },
       _sum: { amount: true },
     });
-    expect(ledger._sum.amount).toBe(0);
+    expect(ledger._sum.amount).toBe(0n);
     expect((await orderOf(ids.paidOrder)).refundedAmount).toBe(6_500);
 
     await vi.waitFor(() => {

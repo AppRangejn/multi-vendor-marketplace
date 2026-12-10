@@ -31,6 +31,13 @@ export class PaymentsRepository {
     return count === 1;
   }
 
+  async recordLateCapture(id: string, providerRef: string): Promise<void> {
+    await this.prisma.payment.updateMany({
+      where: { id, status: PAYMENT_STATUS.FAILED, providerRef: null },
+      data: { providerRef },
+    });
+  }
+
   findStalePending(cutoff: Date, limit: number): Promise<Payment[]> {
     return this.prisma.payment.findMany({
       where: { status: PAYMENT_STATUS.PENDING, createdAt: { lt: cutoff } },

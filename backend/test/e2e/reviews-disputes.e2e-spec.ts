@@ -323,7 +323,7 @@ describe('Reviews & disputes (e2e)', () => {
     const payout = await prisma.payout.findFirst({
       where: { sellerId: seller.id },
     });
-    expect(payout?.amount ?? 0).toBe(0);
+    expect(payout?.amount ?? 0n).toBe(0n);
   });
 
   it('lets admins list disputes but not decide their own', async () => {

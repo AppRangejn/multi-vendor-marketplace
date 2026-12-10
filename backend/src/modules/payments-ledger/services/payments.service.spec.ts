@@ -26,6 +26,7 @@ function setup(current: Payment | null = payment()) {
     findByOrder: vi.fn().mockResolvedValue(current),
     settleIfPending: vi.fn().mockResolvedValue(true),
     findStalePending: vi.fn().mockResolvedValue([]),
+    recordLateCapture: vi.fn(),
     create: vi.fn(),
   };
   const outbox = { append: vi.fn() };
@@ -86,10 +87,47 @@ describe('PaymentsService.charge', () => {
     repo.settleIfPending.mockResolvedValue(false);
 
     expect(await service.charge('order-1')).toBe(CHARGE_OUTCOME.VOIDED);
+    expect(repo.recordLateCapture).toHaveBeenCalledWith('pay-1', 'ch_1');
     expect(gateway.refund).toHaveBeenCalledWith(
-      expect.objectContaining({ idempotencyKey: 'void:pay-1', amount: 5_000 }),
+      expect.objectContaining({
+        idempotencyKey: 'void:pay-1',
+        providerRef: 'ch_1',
+        amount: 5_000,
+      }),
     );
     expect(outbox.append).not.toHaveBeenCalled();
+  });
+
+  it('keeps the late capture recorded when the void fails so a retry voids it', async () => {
+    const { service, repo, gateway } = setup();
+    repo.settleIfPending.mockResolvedValue(false);
+    gateway.refund.mockRejectedValue(new Error('gateway down'));
+
+    await expect(service.charge('order-1')).rejects.toThrow('gateway down');
+    expect(repo.recordLateCapture).toHaveBeenCalledWith('pay-1', 'ch_1');
+  });
+
+  it('retries the void for a failed payment with a recorded capture', async () => {
+    const { service, gateway, repo } = setup(
+      payment({ status: 'FAILED', providerRef: 'ch_1' }),
+    );
+
+    expect(await service.charge('order-1')).toBe(CHARGE_OUTCOME.VOIDED);
+    expect(gateway.charge).not.toHaveBeenCalled();
+    expect(repo.settleIfPending).not.toHaveBeenCalled();
+    expect(gateway.refund).toHaveBeenCalledWith({
+      idempotencyKey: 'void:pay-1',
+      providerRef: 'ch_1',
+      amount: 5_000,
+      currency: 'UAH',
+    });
+  });
+
+  it('skips failed payments without a capture', async () => {
+    const { service, gateway } = setup(payment({ status: 'FAILED' }));
+    expect(await service.charge('order-1')).toBe(CHARGE_OUTCOME.SKIPPED);
+    expect(gateway.charge).not.toHaveBeenCalled();
+    expect(gateway.refund).not.toHaveBeenCalled();
   });
 
   it('lets gateway errors propagate so the job is retried', async () => {

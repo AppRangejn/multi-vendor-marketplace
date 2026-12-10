@@ -41,7 +41,7 @@ export class LedgerEntryDto {
     return {
       id: entry.id,
       type: entry.type,
-      amount: entry.amount,
+      amount: Number(entry.amount),
       currency: entry.currency,
       sellerOrderId: entry.sellerOrderId,
       sellerOrderItemId: entry.sellerOrderItemId,
@@ -62,7 +62,7 @@ export class PayoutDto {
   static from(payout: Payout): PayoutDto {
     return {
       id: payout.id,
-      amount: payout.amount,
+      amount: Number(payout.amount),
       currency: payout.currency,
       status: payout.status,
       paidAt: payout.paidAt,

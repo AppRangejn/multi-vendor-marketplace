@@ -26,7 +26,14 @@ export class PayoutsService {
     for (const sellerId of await this.ledgerEntries.sellersWithEligible(
       cutoff,
     )) {
-      if (await this.settleSeller(sellerId, cutoff, now)) created++;
+      try {
+        if (await this.settleSeller(sellerId, cutoff, now)) created++;
+      } catch (error) {
+        this.logger.error(
+          { err: error, sellerId },
+          'Could not settle the seller payout',
+        );
+      }
     }
     return created;
   }
@@ -43,8 +50,8 @@ export class PayoutsService {
         cutoff,
         tx,
       );
-      const amount = entries.reduce((sum, entry) => sum + entry.amount, 0);
-      if (amount <= 0) return false;
+      const amount = entries.reduce((sum, entry) => sum + entry.amount, 0n);
+      if (amount <= 0n) return false;
 
       const payout = await this.payouts.create(
         {
@@ -62,7 +69,10 @@ export class PayoutsService {
         tx,
       );
       await this.ledger.recordPayout(tx, sellerId, payout.id, amount);
-      this.logger.log({ sellerId, payoutId: payout.id, amount }, 'Payout paid');
+      this.logger.log(
+        { sellerId, payoutId: payout.id, amount: Number(amount) },
+        'Payout paid',
+      );
       return true;
     });
   }

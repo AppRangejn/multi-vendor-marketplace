@@ -4,7 +4,7 @@ import type { PayoutsRepository } from '../repositories/payouts.repository.js';
 import type { LedgerService } from './ledger.service.js';
 import { PayoutsService } from './payouts.service.js';
 
-function setup(entries: Record<string, number[]>) {
+function setup(entries: Record<string, bigint[]>) {
   const prisma = {
     $transaction: vi.fn((fn: (client: unknown) => Promise<unknown>) => fn({})),
   };
@@ -39,8 +39,8 @@ function setup(entries: Record<string, number[]>) {
 describe('PayoutsService.settle', () => {
   it('pays out the eligible net per seller and links the entries', async () => {
     const { service, ledgerEntries, payouts, ledger } = setup({
-      s1: [10_000, -1_000],
-      s2: [500, -2_000],
+      s1: [10_000n, -1_000n],
+      s2: [500n, -2_000n],
     });
     const now = new Date('2026-02-01T00:00:00Z');
 
@@ -52,7 +52,7 @@ describe('PayoutsService.settle', () => {
     expect(payouts.create).toHaveBeenCalledWith(
       expect.objectContaining({
         sellerId: 's1',
-        amount: 9_000,
+        amount: 9_000n,
         status: 'PAID',
       }),
       {},
@@ -66,7 +66,23 @@ describe('PayoutsService.settle', () => {
       {},
       's1',
       'payout-s1',
-      9_000,
+      9_000n,
+    );
+  });
+
+  it('keeps settling other sellers when one payout fails', async () => {
+    const { service, payouts } = setup({
+      s1: [10_000n],
+      s2: [3_000n],
+    });
+    payouts.create.mockImplementationOnce(() =>
+      Promise.reject(new Error('integer out of range')),
+    );
+
+    expect(await service.settle(new Date('2026-02-01T00:00:00Z'))).toBe(1);
+    expect(payouts.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sellerId: 's2', amount: 3_000n }),
+      {},
     );
   });
 });

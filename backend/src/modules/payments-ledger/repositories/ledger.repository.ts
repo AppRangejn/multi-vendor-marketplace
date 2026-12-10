@@ -50,7 +50,7 @@ export class LedgerRepository {
       _sum: { amount: true },
     });
     return Object.fromEntries(
-      rows.map((row) => [row.type, row._sum.amount ?? 0]),
+      rows.map((row) => [row.type, Number(row._sum.amount ?? 0)]),
     );
   }
 
@@ -59,7 +59,7 @@ export class LedgerRepository {
       where,
       _sum: { amount: true },
     });
-    return _sum.amount ?? 0;
+    return Number(_sum.amount ?? 0);
   }
 
   async list(

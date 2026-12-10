@@ -54,6 +54,10 @@ export class PaymentsService {
 
   async charge(orderId: string): Promise<ChargeOutcome> {
     const payment = await this.payments.findByOrder(orderId);
+    if (payment?.status === PAYMENT_STATUS.FAILED && payment.providerRef) {
+      await this.voidLateCapture(payment, payment.providerRef);
+      return CHARGE_OUTCOME.VOIDED;
+    }
     if (!payment || payment.status !== PAYMENT_STATUS.PENDING) {
       return CHARGE_OUTCOME.SKIPPED;
     }
@@ -98,17 +102,29 @@ export class PaymentsService {
     });
     if (captured) return CHARGE_OUTCOME.CAPTURED;
 
-    await this.gateway.refund({
-      idempotencyKey: `void:${payment.id}`,
-      providerRef: result.providerRef,
-      amount: payment.amount,
-      currency: payment.currency,
-    });
+    await this.payments.recordLateCapture(payment.id, result.providerRef);
+    await this.voidLateCapture(payment, result.providerRef);
+    return CHARGE_OUTCOME.VOIDED;
+  }
+
+  private async voidLateCapture(
+    payment: Payment,
+    providerRef: string,
+  ): Promise<void> {
+    await withTimeout(
+      this.gateway.refund({
+        idempotencyKey: `void:${payment.id}`,
+        providerRef,
+        amount: payment.amount,
+        currency: payment.currency,
+      }),
+      PAYMENT_RULES.GATEWAY_TIMEOUT_MS,
+      'Payment void',
+    );
     this.logger.warn(
-      { paymentId: payment.id, orderId },
+      { paymentId: payment.id, orderId: payment.orderId },
       'Charge captured after the payment had already failed, voided it',
     );
-    return CHARGE_OUTCOME.VOIDED;
   }
 
   async expireStale(now = new Date()): Promise<number> {

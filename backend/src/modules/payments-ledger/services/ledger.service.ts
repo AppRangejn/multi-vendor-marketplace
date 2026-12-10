@@ -97,7 +97,7 @@ export class LedgerService {
     tx: PrismaTransactionClient,
     sellerId: string,
     payoutId: string,
-    amount: number,
+    amount: bigint,
   ): Promise<void> {
     return this.ledger.append(
       [

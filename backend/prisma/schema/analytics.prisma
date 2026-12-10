@@ -3,9 +3,9 @@ model AnalyticsDailySellerSales {
   sellerId         String   @map("seller_id") @db.Uuid
   ordersCount      Int      @default(0) @map("orders_count")
   unitsSold        Int      @default(0) @map("units_sold")
-  grossAmount      Int      @default(0) @map("gross_amount")
-  refundedAmount   Int      @default(0) @map("refunded_amount")
-  commissionAmount Int      @default(0) @map("commission_amount")
+  grossAmount      BigInt   @default(0) @map("gross_amount")
+  refundedAmount   BigInt   @default(0) @map("refunded_amount")
+  commissionAmount BigInt   @default(0) @map("commission_amount")
 
   @@id([day, sellerId])
   @@index([sellerId, day])
@@ -17,7 +17,7 @@ model AnalyticsDailyProductSales {
   productId   String   @map("product_id") @db.Uuid
   sellerId    String   @map("seller_id") @db.Uuid
   unitsSold   Int      @default(0) @map("units_sold")
-  grossAmount Int      @default(0) @map("gross_amount")
+  grossAmount BigInt   @default(0) @map("gross_amount")
 
   @@id([day, productId])
   @@index([sellerId, day])
