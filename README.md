@@ -202,8 +202,22 @@ cd ../frontend && npm test                   # npm run storybook → :6006
   - деградація пошуку;
   - saga оплати.
 - **Фронтенд:** сторінки, optimistic кошик, повтори checkout, reconnect і resync сокета.
+- **UI e2e (Playwright, `e2e-ui/`)** у справжньому браузері проти стеку з Docker Compose:
+  - логін і захищені маршрути;
+  - пошук з фасетами;
+  - кошик із товарами двох продавців → checkout → два підзамовлення, склад списано в обох;
+  - live-залишок і live-ставки в кількох вкладках;
+  - обрив WebSocket → банер → reconnect → resync;
+  - статуси підзамовлення в продавця з'являються в покупця без перезавантаження.
 
-CI на push і PR робить для бекенду format, lint, typecheck, unit і e2e з сервісами в контейнерах. Для фронтенду — те саме плюс збірку застосунку і Storybook. Окремо лінтяться інфраструктурні файли: `docker compose config`, hadolint, actionlint.
+  Кожен тест сам створює собі покупців, продавців і товари через API, тож від стану сиду залежить лише наявність адміна й категорій. Перед кожним тестом фікстура очищає ключі `throttle:*` у Redis, бо всі запити йдуть з одного IP.
+
+  ```bash
+  docker compose up --build -d && docker compose run --rm migrate npx prisma db seed
+  cd e2e-ui && npm ci && npx playwright install chromium && npm test
+  ```
+
+CI на push і PR робить для бекенду format, lint, typecheck, unit і e2e з сервісами в контейнерах. Для фронтенду — те саме плюс збірку застосунку і Storybook. Окремо лінтяться інфраструктурні файли: `docker compose config`, hadolint, actionlint. Окремий workflow `e2e-ui` піднімає весь стек у Docker Compose, запускає сид і проганяє Playwright. Якщо тести падають, у CI зберігаються trace і скриншоти.
 
 ## Навантажувальний тест
 

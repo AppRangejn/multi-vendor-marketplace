@@ -1,0 +1,86 @@
+name: e2e-ui
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'e2e-ui/**'
+      - 'docker-compose.yml'
+      - 'docker/**'
+      - '.env.example'
+      - '.github/workflows/e2e-ui.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'e2e-ui/**'
+      - 'docker-compose.yml'
+      - 'docker/**'
+      - '.env.example'
+      - '.github/workflows/e2e-ui.yml'
+
+concurrency:
+  group: e2e-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    name: playwright against docker compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: start stack
+        run: |
+          cp .env.example .env
+          docker compose up --build -d --wait --wait-timeout 300 api worker frontend
+
+      - name: seed and reindex
+        run: |
+          docker compose run --rm migrate npx prisma db seed
+          docker compose restart worker
+          docker compose up -d --wait --wait-timeout 120 worker
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e-ui/package-lock.json
+
+      - name: install
+        working-directory: e2e-ui
+        run: |
+          npm install -g npm@11
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: format · typecheck
+        working-directory: e2e-ui
+        run: |
+          npm run format:check
+          npm run typecheck
+
+      - name: playwright
+        working-directory: e2e-ui
+        run: npm test
+
+      - name: upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e-ui/playwright-report
+            e2e-ui/test-results
+          retention-days: 7
+
+      - name: stack logs
+        if: failure()
+        run: docker compose logs --no-color api worker frontend | tail -n 500
+
+      - name: stop stack
+        if: always()
+        run: docker compose down -v
