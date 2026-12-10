@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { hash, verify } from 'argon2';
 import { AUTH, ERROR_CODE } from '#common/constants/index.js';
 import {
+  BusinessRuleException,
   ConflictStateException,
   UnauthorizedException,
 } from '#common/exceptions/app.exception.js';
@@ -12,6 +13,7 @@ import { UserResponseDto } from '#modules/users/dto/user-response.dto.js';
 import { UsersRepository } from '#modules/users/repositories/users.repository.js';
 import { UsersService } from '#modules/users/services/users.service.js';
 import type { AuthResponseDto } from '../dto/auth-response.dto.js';
+import type { ChangePasswordDto } from '../dto/change-password.dto.js';
 import type { LoginDto } from '../dto/login.dto.js';
 import type { RegisterDto } from '../dto/register.dto.js';
 import { EmailVerificationService } from './email-verification.service.js';
@@ -84,6 +86,45 @@ export class AuthService {
     return {
       response: await this.buildResponse(user),
       refreshToken: rotated.refreshToken,
+    };
+  }
+
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    meta: ClientMeta,
+  ): Promise<AuthSession> {
+    const user = await this.usersService.getById(userId);
+    if (user.passwordHash) {
+      const matches =
+        dto.currentPassword !== undefined &&
+        (await verify(user.passwordHash, dto.currentPassword));
+      if (!matches) {
+        throw new BusinessRuleException(
+          ERROR_CODE.CURRENT_PASSWORD_INVALID,
+          'Current password is missing or incorrect',
+        );
+      }
+    }
+    const passwordHash = await hash(dto.newPassword);
+    const refreshToken = await this.prisma.$transaction(async (tx) => {
+      const replaced = await this.users.replacePasswordHash(
+        user.id,
+        user.passwordHash,
+        passwordHash,
+        tx,
+      );
+      if (!replaced) {
+        throw new ConflictStateException(
+          ERROR_CODE.CONFLICT,
+          'Password was changed concurrently',
+        );
+      }
+      return this.tokens.replaceAllRefreshTokens(user.id, meta, tx);
+    });
+    return {
+      response: await this.buildResponse({ ...user, passwordHash }),
+      refreshToken,
     };
   }
 

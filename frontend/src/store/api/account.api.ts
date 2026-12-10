@@ -1,6 +1,6 @@
 import { API_TAG } from '@/constants/api';
 import type { Paginated } from '@/types/api';
-import type { User } from '@/types/auth';
+import type { AuthResponse, User } from '@/types/auth';
 import type { Review } from '@/types/catalog';
 import type {
   Dispute,
@@ -8,13 +8,18 @@ import type {
   Order,
   OrderListArgs,
 } from '@/types/order';
-import { userUpdated } from '../slices/auth.slice';
+import { sessionStarted, userUpdated } from '../slices/auth.slice';
 import { baseApi } from './base.api';
 
 export interface CreateReviewArgs {
   productId: string;
   rating: number;
   text?: string;
+}
+
+export interface ChangePasswordArgs {
+  currentPassword?: string;
+  newPassword: string;
 }
 
 export interface OpenDisputeArgs {
@@ -72,6 +77,18 @@ export const accountApi = baseApi.injectEndpoints({
         if (result) dispatch(userUpdated(result.data));
       },
     }),
+    changePassword: build.mutation<AuthResponse, ChangePasswordArgs>({
+      query: (body) => ({
+        url: '/users/me/password',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : [API_TAG.ME]),
+      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+        const result = await queryFulfilled.catch(() => null);
+        if (result) dispatch(sessionStarted(result.data));
+      },
+    }),
   }),
 });
 
@@ -83,4 +100,5 @@ export const {
   useCreateReviewMutation,
   useGetProfileQuery,
   useUpdateProfileMutation,
+  useChangePasswordMutation,
 } = accountApi;

@@ -15,6 +15,7 @@ import { useResendEmailVerificationMutation } from '@/store/api/auth.api';
 import { errorMessage, fieldErrors } from '@/utils/api-error';
 import { formatDate } from '@/utils/date';
 import { profileSchema } from '@/validations/account';
+import { PasswordForm } from './PasswordForm';
 
 export function ProfilePage() {
   const { user } = useAuth();
@@ -109,6 +110,9 @@ export function ProfilePage() {
             )}
           </Formik>
         </Stack>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: 3, maxWidth: 520 }}>
+        <PasswordForm hasPassword={user.hasPassword} />
       </Paper>
     </Stack>
   );

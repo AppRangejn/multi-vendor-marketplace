@@ -45,6 +45,19 @@ export class UsersRepository {
     return db.user.update({ where: { id }, data });
   }
 
+  async replacePasswordHash(
+    id: string,
+    expectedHash: string | null,
+    passwordHash: string,
+    db: PrismaTransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const { count } = await db.user.updateMany({
+      where: { id, passwordHash: expectedHash },
+      data: { passwordHash },
+    });
+    return count === 1;
+  }
+
   async list(page: { limit: number; offset: number }) {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({

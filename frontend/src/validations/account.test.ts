@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { VALIDATION_MESSAGES } from '@/constants/messages';
-import { disputeSchema, profileSchema, reviewSchema } from './account';
+import {
+  disputeSchema,
+  passwordSchema,
+  profileSchema,
+  reviewSchema,
+} from './account';
 
 const errorsOf = (
   schema: { validate: (v: object, o: object) => Promise<unknown> },
@@ -28,6 +33,26 @@ describe('account validation', () => {
     ]);
     expect(await errorsOf(profileSchema, { name: '' })).toEqual([
       VALIDATION_MESSAGES.REQUIRED,
+    ]);
+  });
+
+  it('requires the current password only when one is set', async () => {
+    const value = {
+      newPassword: 'NewPassword1!',
+      confirmPassword: 'NewPassword1!',
+    };
+    expect(await errorsOf(passwordSchema(false), value)).toEqual([]);
+    expect(await errorsOf(passwordSchema(true), value)).toEqual([
+      VALIDATION_MESSAGES.REQUIRED,
+    ]);
+    expect(
+      await errorsOf(passwordSchema(false), {
+        newPassword: 'short',
+        confirmPassword: 'other',
+      }),
+    ).toEqual([
+      VALIDATION_MESSAGES.tooShort(8),
+      VALIDATION_MESSAGES.PASSWORDS_MISMATCH,
     ]);
   });
 });

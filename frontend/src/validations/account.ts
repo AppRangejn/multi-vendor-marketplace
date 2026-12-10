@@ -1,7 +1,8 @@
-import { number, object, string } from 'yup';
+import { number, object, ref, string } from 'yup';
 import { VALIDATION_MESSAGES as M } from '@/constants/messages';
 import {
   DISPUTE_RULES,
+  PASSWORD_POLICY,
   REVIEW_RULES,
   USER_LIMITS,
 } from '@/constants/validation';
@@ -34,3 +35,22 @@ export const profileSchema = object({
     .required(M.REQUIRED)
     .max(USER_LIMITS.NAME_MAX_LENGTH, M.tooLong(USER_LIMITS.NAME_MAX_LENGTH)),
 });
+
+export const passwordSchema = (hasPassword: boolean) =>
+  object({
+    currentPassword: hasPassword
+      ? string()
+          .required(M.REQUIRED)
+          .max(
+            PASSWORD_POLICY.MAX_LENGTH,
+            M.tooLong(PASSWORD_POLICY.MAX_LENGTH),
+          )
+      : string(),
+    newPassword: string()
+      .required(M.REQUIRED)
+      .min(PASSWORD_POLICY.MIN_LENGTH, M.tooShort(PASSWORD_POLICY.MIN_LENGTH))
+      .max(PASSWORD_POLICY.MAX_LENGTH, M.tooLong(PASSWORD_POLICY.MAX_LENGTH)),
+    confirmPassword: string()
+      .required(M.REQUIRED)
+      .oneOf([ref('newPassword')], M.PASSWORDS_MISMATCH),
+  });

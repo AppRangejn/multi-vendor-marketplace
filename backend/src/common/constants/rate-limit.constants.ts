@@ -9,6 +9,7 @@ export const THROTTLE = {
     ttl: 15 * 60_000,
     limit: 3,
   },
+  PASSWORD_CHANGE: { name: 'password-change', ttl: 15 * 60_000, limit: 5 },
   LOGIN_PER_EMAIL: { name: 'login-email', ttl: 15 * 60_000, limit: 10 },
 } as const;
 

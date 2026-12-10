@@ -1,4 +1,4 @@
-import { hash } from 'argon2';
+import { hash, verify } from 'argon2';
 import { ERROR_CODE, ROLE } from '#common/constants/index.js';
 import { Prisma } from '#generated/prisma/client.js';
 import type { UsersRepository } from '#modules/users/repositories/users.repository.js';
@@ -21,7 +21,11 @@ const user = async (overrides: Record<string, unknown> = {}) => ({
 });
 
 function setup() {
-  const users = { create: vi.fn(), findByEmail: vi.fn() };
+  const users = {
+    create: vi.fn(),
+    findByEmail: vi.fn(),
+    replacePasswordHash: vi.fn().mockResolvedValue(true),
+  };
   const usersService = { getById: vi.fn() };
   const tokens = {
     signAccessToken: vi
@@ -29,6 +33,7 @@ function setup() {
       .mockResolvedValue({ accessToken: 'access', expiresIn: 900 }),
     issueRefreshToken: vi.fn().mockResolvedValue('refresh'),
     rotateRefreshToken: vi.fn(),
+    replaceAllRefreshTokens: vi.fn().mockResolvedValue('fresh-refresh'),
   };
   const tx = { name: 'tx' };
   const prisma = {
@@ -137,5 +142,85 @@ describe('AuthService', () => {
     expect(tokens.signAccessToken).toHaveBeenCalledWith(
       expect.objectContaining({ roles: [ROLE.CUSTOMER, ROLE.SELLER] }),
     );
+  });
+
+  describe('changePassword', () => {
+    const meta = { ip: '127.0.0.1' };
+
+    it('requires the current password when one is set', async () => {
+      const { service, usersService, users } = setup();
+      usersService.getById.mockResolvedValue(await user());
+      await expect(
+        service.changePassword(
+          'user-1',
+          { newPassword: 'NewPassword1!' },
+          meta,
+        ),
+      ).rejects.toMatchObject({ code: ERROR_CODE.CURRENT_PASSWORD_INVALID });
+      await expect(
+        service.changePassword(
+          'user-1',
+          { currentPassword: 'wrong-password', newPassword: 'NewPassword1!' },
+          meta,
+        ),
+      ).rejects.toMatchObject({ code: ERROR_CODE.CURRENT_PASSWORD_INVALID });
+      expect(users.replacePasswordHash).not.toHaveBeenCalled();
+    });
+
+    it('changes the password and replaces every refresh session', async () => {
+      const { service, usersService, users, tokens, tx } = setup();
+      const existing = await user();
+      usersService.getById.mockResolvedValue(existing);
+      const session = await service.changePassword(
+        'user-1',
+        { currentPassword: 'Password123!', newPassword: 'NewPassword1!' },
+        meta,
+      );
+      const [id, expected, next, client] = users.replacePasswordHash.mock
+        .calls[0] as [string, string, string, unknown];
+      expect([id, expected, client]).toEqual([
+        'user-1',
+        existing.passwordHash,
+        tx,
+      ]);
+      expect(await verify(next, 'NewPassword1!')).toBe(true);
+      expect(tokens.replaceAllRefreshTokens).toHaveBeenCalledWith(
+        'user-1',
+        meta,
+        tx,
+      );
+      expect(session.refreshToken).toBe('fresh-refresh');
+      expect(session.response.user.hasPassword).toBe(true);
+    });
+
+    it('sets a first password without the current one', async () => {
+      const { service, usersService, users } = setup();
+      usersService.getById.mockResolvedValue(
+        await user({ passwordHash: null, emailVerified: true }),
+      );
+      const session = await service.changePassword(
+        'user-1',
+        { newPassword: 'NewPassword1!' },
+        meta,
+      );
+      expect(users.replacePasswordHash.mock.calls[0]?.[1]).toBeNull();
+      expect(session.response.user.hasPassword).toBe(true);
+    });
+
+    it('rejects when the password changed concurrently', async () => {
+      const { service, usersService, users, tokens } = setup();
+      usersService.getById.mockResolvedValue(
+        await user({ passwordHash: null }),
+      );
+      users.replacePasswordHash.mockResolvedValue(false);
+      await expect(
+        service.changePassword(
+          'user-1',
+          { newPassword: 'NewPassword1!' },
+          meta,
+        ),
+      ).rejects.toMatchObject({ code: ERROR_CODE.CONFLICT });
+      expect(tokens.replaceAllRefreshTokens).not.toHaveBeenCalled();
+    });
   });
 });

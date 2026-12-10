@@ -7,6 +7,7 @@ import type { Env } from '#config/env.schema.js';
 import { UsersModule } from '#modules/users/users.module.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { EmailVerificationController } from './controllers/email-verification.controller.js';
+import { PasswordController } from './controllers/password.controller.js';
 import { GoogleOAuthGuard } from './guards/google-oauth.guard.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
@@ -41,7 +42,11 @@ import {
       }),
     }),
   ],
-  controllers: [AuthController, EmailVerificationController],
+  controllers: [
+    AuthController,
+    EmailVerificationController,
+    PasswordController,
+  ],
   providers: [
     AuthService,
     TokenService,

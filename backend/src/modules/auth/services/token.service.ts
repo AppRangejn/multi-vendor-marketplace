@@ -10,6 +10,7 @@ import type {
 } from '#common/types/auth-user.interface.js';
 import type { Env } from '#config/env.schema.js';
 import { PrismaService } from '#infrastructure/database/prisma.service.js';
+import type { PrismaTransactionClient } from '#infrastructure/database/prisma.types.js';
 import { RefreshTokensRepository } from '../repositories/refresh-tokens.repository.js';
 
 interface AccessTokenPayload {
@@ -102,16 +103,32 @@ export class TokenService {
     };
   }
 
-  async issueRefreshToken(userId: string, meta: ClientMeta): Promise<string> {
+  async issueRefreshToken(
+    userId: string,
+    meta: ClientMeta,
+    db?: PrismaTransactionClient,
+  ): Promise<string> {
     const token = this.generateRefreshToken();
-    await this.refreshTokens.create({
-      userId,
-      tokenHash: hashRefreshToken(token),
-      familyId: randomUUID(),
-      expiresAt: this.refreshExpiry(),
-      meta,
-    });
+    await this.refreshTokens.create(
+      {
+        userId,
+        tokenHash: hashRefreshToken(token),
+        familyId: randomUUID(),
+        expiresAt: this.refreshExpiry(),
+        meta,
+      },
+      db,
+    );
     return token;
+  }
+
+  async replaceAllRefreshTokens(
+    userId: string,
+    meta: ClientMeta,
+    db: PrismaTransactionClient,
+  ): Promise<string> {
+    await this.refreshTokens.revokeAllForUser(userId, db);
+    return this.issueRefreshToken(userId, meta, db);
   }
 
   async rotateRefreshToken(
