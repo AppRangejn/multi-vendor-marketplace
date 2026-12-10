@@ -5,6 +5,7 @@ import { OutboxModule } from '#infrastructure/outbox/outbox.module.js';
 import { QueueWorkersModule } from '#infrastructure/queue/queue-workers.module.js';
 import { QueueModule } from '#infrastructure/queue/queue.module.js';
 import { AnalyticsWorkerModule } from '#modules/analytics/analytics.worker.module.js';
+import { AuthWorkerModule } from '#modules/auth/auth.worker.module.js';
 import { BiddingWorkerModule } from '#modules/bidding/bidding.worker.module.js';
 import { CartWorkerModule } from '#modules/cart/cart.worker.module.js';
 import { NotificationsWorkerModule } from '#modules/notifications/notifications.worker.module.js';
@@ -20,6 +21,7 @@ import { SearchSyncWorkerModule } from '#modules/search-sync/search-sync.worker.
     OutboxModule,
     OutboxRelayModule,
     QueueWorkersModule,
+    AuthWorkerModule,
     ProductsWorkerModule,
     SearchSyncWorkerModule,
     CartWorkerModule,

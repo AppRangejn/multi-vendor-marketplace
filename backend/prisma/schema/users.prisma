@@ -19,19 +19,20 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  authIdentities   AuthIdentity[]
-  refreshTokens    RefreshToken[]
-  sellerProfile    SellerProfile?   @relation("SellerProfileOwner")
-  reviewedSellers  SellerProfile[]  @relation("SellerProfileReviewer")
-  cart             Cart?
-  orders           Order[]
-  bids             Bid[]
-  wonAuctions      Auction[]        @relation("AuctionWinner")
-  leadingAuctions  Auction[]        @relation("AuctionLeadingBidder")
-  reviews          Review[]
-  openedDisputes   Dispute[]        @relation("DisputeOpenedBy")
-  resolvedDisputes Dispute[]        @relation("DisputeResolvedBy")
-  idempotencyKeys  IdempotencyKey[]
+  authIdentities    AuthIdentity[]
+  refreshTokens     RefreshToken[]
+  emailVerification EmailVerificationToken?
+  sellerProfile     SellerProfile?          @relation("SellerProfileOwner")
+  reviewedSellers   SellerProfile[]         @relation("SellerProfileReviewer")
+  cart              Cart?
+  orders            Order[]
+  bids              Bid[]
+  wonAuctions       Auction[]               @relation("AuctionWinner")
+  leadingAuctions   Auction[]               @relation("AuctionLeadingBidder")
+  reviews           Review[]
+  openedDisputes    Dispute[]               @relation("DisputeOpenedBy")
+  resolvedDisputes  Dispute[]               @relation("DisputeResolvedBy")
+  idempotencyKeys   IdempotencyKey[]
 
   @@map("users")
 }
@@ -71,4 +72,16 @@ model RefreshToken {
   @@index([familyId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verification_tokens")
 }

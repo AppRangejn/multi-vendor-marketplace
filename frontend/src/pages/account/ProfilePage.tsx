@@ -11,6 +11,7 @@ import { FormTextField } from '@/components/forms/FormTextField';
 import { ROLE_LABEL } from '@/constants/roles';
 import { useAuth } from '@/hooks/useAuth';
 import { useUpdateProfileMutation } from '@/store/api/account.api';
+import { useResendEmailVerificationMutation } from '@/store/api/auth.api';
 import { errorMessage, fieldErrors } from '@/utils/api-error';
 import { formatDate } from '@/utils/date';
 import { profileSchema } from '@/validations/account';
@@ -19,6 +20,10 @@ export function ProfilePage() {
   const { user } = useAuth();
   const [updateProfile] = useUpdateProfileMutation();
   const [saved, setSaved] = useState(false);
+  const [
+    resendVerification,
+    { isLoading: resending, isSuccess: resent, error: resendError },
+  ] = useResendEmailVerificationMutation();
   if (!user) return null;
 
   const submit = async (
@@ -50,6 +55,29 @@ export function ProfilePage() {
             </Typography>
             <Typography>{user.email}</Typography>
           </Stack>
+          {!user.emailVerified && (
+            <Alert
+              severity="warning"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  loading={resending}
+                  onClick={() => void resendVerification()}
+                >
+                  Надіслати ще раз
+                </Button>
+              }
+            >
+              Email не підтверджено. Перейдіть за посиланням з листа.
+            </Alert>
+          )}
+          {!user.emailVerified && resent && (
+            <Alert severity="success">Лист надіслано на {user.email}</Alert>
+          )}
+          {!user.emailVerified && resendError && (
+            <Alert severity="error">{errorMessage(resendError)}</Alert>
+          )}
           <Stack direction="row" spacing={1}>
             {user.roles.map((role) => (
               <Chip key={role} size="small" label={ROLE_LABEL[role]} />

@@ -5,6 +5,8 @@ export const API_PATH = {
   AUTH_REGISTER: '/auth/register',
   AUTH_REFRESH: '/auth/refresh',
   AUTH_LOGOUT: '/auth/logout',
+  AUTH_VERIFY_EMAIL: '/auth/verify-email',
+  AUTH_VERIFY_EMAIL_RESEND: '/auth/verify-email/resend',
 } as const;
 
 export const AUTH_REFRESH_LOCK = 'marketplace:auth-refresh';

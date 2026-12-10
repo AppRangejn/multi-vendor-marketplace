@@ -1,7 +1,17 @@
-import { API_PATH } from '@/constants/api';
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
+import { API_PATH, API_TAG } from '@/constants/api';
+import { ERROR_CODE } from '@/constants/messages';
 import type { AuthResponse } from '@/types/auth';
 import type { LoginValues, RegisterValues } from '@/types/auth-forms';
-import { sessionEnded, sessionStarted } from '../slices/auth.slice';
+import { toApiError } from '@/utils/api-error';
+import {
+  AUTH_STATUS,
+  type AuthState,
+  sessionEnded,
+  sessionStarted,
+  userUpdated,
+} from '../slices/auth.slice';
+import { accountApi } from './account.api';
 import { baseApi } from './base.api';
 import { refreshSession } from './base-query';
 
@@ -19,6 +29,22 @@ const startSessionOnSuccess = async (
 ) => {
   const { data } = await queryFulfilled.catch(() => ({ data: null }));
   if (data) dispatch(sessionStarted(data));
+};
+
+type Dispatch = ThunkDispatch<unknown, unknown, UnknownAction>;
+
+const refreshUser = async (dispatch: Dispatch, getState: () => unknown) => {
+  const { auth } = getState() as { auth: AuthState };
+  if (auth.status !== AUTH_STATUS.AUTHENTICATED) return;
+  const user = await dispatch(
+    accountApi.endpoints.getProfile.initiate(undefined, {
+      subscribe: false,
+      forceRefetch: true,
+    }),
+  )
+    .unwrap()
+    .catch(() => null);
+  if (user) dispatch(userUpdated(user));
 };
 
 export const authApi = baseApi.injectEndpoints({
@@ -42,6 +68,30 @@ export const authApi = baseApi.injectEndpoints({
           : { error: { status: HTTP_UNAUTHORIZED, data: null } };
       },
     }),
+    verifyEmail: build.mutation<void, { token: string }>({
+      query: (body) => ({
+        url: API_PATH.AUTH_VERIFY_EMAIL,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : [API_TAG.ME]),
+      onQueryStarted: async (_arg, { dispatch, getState, queryFulfilled }) => {
+        const result = await queryFulfilled.catch(() => null);
+        if (result) await refreshUser(dispatch, getState);
+      },
+    }),
+    resendEmailVerification: build.mutation<void, void>({
+      query: () => ({ url: API_PATH.AUTH_VERIFY_EMAIL_RESEND, method: 'POST' }),
+      onQueryStarted: async (_arg, { dispatch, getState, queryFulfilled }) => {
+        const failure = await queryFulfilled.then(
+          () => null,
+          (rejection: { error: unknown }) => rejection.error,
+        );
+        if (toApiError(failure)?.code === ERROR_CODE.EMAIL_ALREADY_VERIFIED) {
+          await refreshUser(dispatch, getState);
+        }
+      },
+    }),
     logout: build.mutation<void, void>({
       query: () => ({ url: API_PATH.AUTH_LOGOUT, method: 'POST' }),
       onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
@@ -58,4 +108,6 @@ export const {
   useRegisterMutation,
   useRestoreSessionMutation,
   useLogoutMutation,
+  useVerifyEmailMutation,
+  useResendEmailVerificationMutation,
 } = authApi;

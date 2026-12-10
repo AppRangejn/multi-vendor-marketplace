@@ -17,6 +17,7 @@ import { MainLayout } from '@/layouts/MainLayout';
 import { RootLayout } from '@/layouts/RootLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { OAuthCallbackPage } from '@/pages/auth/OAuthCallbackPage';
+import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { CartPage } from '@/pages/cart/CartPage';
 import { CheckoutSuccessPage } from '@/pages/cart/CheckoutSuccessPage';
@@ -83,6 +84,7 @@ export const routes: RouteObject[] = [
                     path: ROUTES.OAUTH_CALLBACK,
                     element: <OAuthCallbackPage />,
                   },
+                  { path: ROUTES.VERIFY_EMAIL, element: <VerifyEmailPage /> },
                 ],
               },
               {

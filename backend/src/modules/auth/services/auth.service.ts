@@ -7,12 +7,14 @@ import {
 } from '#common/exceptions/app.exception.js';
 import type { ClientMeta } from '#common/types/auth-user.interface.js';
 import type { User } from '#generated/prisma/client.js';
+import { PrismaService } from '#infrastructure/database/prisma.service.js';
 import { UserResponseDto } from '#modules/users/dto/user-response.dto.js';
 import { UsersRepository } from '#modules/users/repositories/users.repository.js';
 import { UsersService } from '#modules/users/services/users.service.js';
 import type { AuthResponseDto } from '../dto/auth-response.dto.js';
 import type { LoginDto } from '../dto/login.dto.js';
 import type { RegisterDto } from '../dto/register.dto.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import { TokenService } from './token.service.js';
 import { isUniqueViolation } from '#common/utils/prisma-errors.js';
 
@@ -29,16 +31,25 @@ export class AuthService {
     private readonly users: UsersRepository,
     private readonly usersService: UsersService,
     private readonly tokens: TokenService,
+    private readonly prisma: PrismaService,
+    private readonly verification: EmailVerificationService,
   ) {}
 
   async register(dto: RegisterDto, meta: ClientMeta): Promise<AuthSession> {
     const passwordHash = await hash(dto.password);
-    const user = await this.users
-      .create({
-        email: dto.email,
-        name: dto.name,
-        passwordHash,
-        emailVerified: false,
+    const user = await this.prisma
+      .$transaction(async (tx) => {
+        const created = await this.users.create(
+          {
+            email: dto.email,
+            name: dto.name,
+            passwordHash,
+            emailVerified: false,
+          },
+          tx,
+        );
+        await this.verification.request(tx, created);
+        return created;
       })
       .catch((error: unknown) => {
         if (isUniqueViolation(error)) {

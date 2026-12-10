@@ -8,6 +8,9 @@ export const AUTH = {
   GOOGLE_SCOPES: ['openid', 'email', 'profile'],
   FRONTEND_OAUTH_CALLBACK_PATH: '/auth/callback',
   DUMMY_PASSWORD: 'timing-equalizer-password',
+  EMAIL_VERIFICATION_TOKEN_BYTES: 32,
+  EMAIL_VERIFICATION_TTL_MS: 24 * 60 * 60_000,
+  FRONTEND_VERIFY_EMAIL_PATH: '/verify-email',
 } as const;
 
 export const DURATION_PATTERN = /^(\d+)([smhd])$/;

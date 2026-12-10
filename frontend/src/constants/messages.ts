@@ -8,6 +8,8 @@ export const ERROR_CODE = {
   OAUTH_PROVIDER_DISABLED: 'OAUTH_PROVIDER_DISABLED',
   OAUTH_FAILED: 'OAUTH_FAILED',
   OAUTH_EMAIL_NOT_VERIFIED: 'OAUTH_EMAIL_NOT_VERIFIED',
+  EMAIL_VERIFICATION_TOKEN_INVALID: 'EMAIL_VERIFICATION_TOKEN_INVALID',
+  EMAIL_ALREADY_VERIFIED: 'EMAIL_ALREADY_VERIFIED',
   NOT_FOUND: 'NOT_FOUND',
   FORBIDDEN: 'FORBIDDEN',
   CONFLICT: 'CONFLICT',
@@ -73,6 +75,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   [ERROR_CODE.OAUTH_FAILED]: 'Не вдалося увійти через Google.',
   [ERROR_CODE.OAUTH_EMAIL_NOT_VERIFIED]:
     'Email вашого Google-акаунта не підтверджений.',
+  [ERROR_CODE.EMAIL_VERIFICATION_TOKEN_INVALID]:
+    'Посилання недійсне: воно вже використане, прострочене або замінене новим. Надішліть новий лист у профілі.',
+  [ERROR_CODE.EMAIL_ALREADY_VERIFIED]: 'Email уже підтверджено.',
   [ERROR_CODE.NOT_FOUND]: 'Не знайдено.',
   [ERROR_CODE.FORBIDDEN]: 'Недостатньо прав для цієї дії.',
   [ERROR_CODE.CONFLICT]: 'Дані змінилися. Оновіть сторінку та спробуйте знову.',

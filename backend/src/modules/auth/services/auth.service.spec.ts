@@ -3,7 +3,9 @@ import { ERROR_CODE, ROLE } from '#common/constants/index.js';
 import { Prisma } from '#generated/prisma/client.js';
 import type { UsersRepository } from '#modules/users/repositories/users.repository.js';
 import type { UsersService } from '#modules/users/services/users.service.js';
+import type { PrismaService } from '#infrastructure/database/prisma.service.js';
 import { AuthService } from './auth.service.js';
+import type { EmailVerificationService } from './email-verification.service.js';
 import type { TokenService } from './token.service.js';
 
 const user = async (overrides: Record<string, unknown> = {}) => ({
@@ -28,12 +30,19 @@ function setup() {
     issueRefreshToken: vi.fn().mockResolvedValue('refresh'),
     rotateRefreshToken: vi.fn(),
   };
+  const tx = { name: 'tx' };
+  const prisma = {
+    $transaction: vi.fn((work: (client: unknown) => unknown) => work(tx)),
+  };
+  const verification = { request: vi.fn() };
   const service = new AuthService(
     users as unknown as UsersRepository,
     usersService as unknown as UsersService,
     tokens as unknown as TokenService,
+    prisma as unknown as PrismaService,
+    verification as unknown as EmailVerificationService,
   );
-  return { service, users, usersService, tokens };
+  return { service, users, usersService, tokens, verification, tx };
 }
 
 describe('AuthService', () => {
@@ -53,6 +62,23 @@ describe('AuthService', () => {
       user: { email: 'jane@example.com', hasPassword: true },
     });
     expect(session.response.user).not.toHaveProperty('passwordHash');
+  });
+
+  it('creates the user unverified and requests verification in the same transaction', async () => {
+    const { service, users, verification, tx } = setup();
+    users.create.mockImplementation(async (data) => user(data));
+    await service.register(
+      { email: 'jane@example.com', password: 'Password123!', name: 'Jane' },
+      {},
+    );
+    expect(users.create).toHaveBeenCalledWith(
+      expect.objectContaining({ emailVerified: false }),
+      tx,
+    );
+    expect(verification.request).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ email: 'jane@example.com' }),
+    );
   });
 
   it('maps a duplicate email to EMAIL_TAKEN', async () => {

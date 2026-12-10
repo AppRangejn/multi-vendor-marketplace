@@ -1,6 +1,7 @@
 import { QUEUE, type QueueName } from './queue.constants.js';
 
 export const DOMAIN_EVENT = {
+  USER_EMAIL_VERIFICATION_REQUESTED: 'user.email_verification_requested',
   SELLER_APPROVED: 'seller.approved',
   SELLER_REJECTED: 'seller.rejected',
   CATEGORY_CHANGED: 'category.changed',
@@ -31,6 +32,7 @@ export type DomainEventType = (typeof DOMAIN_EVENT)[keyof typeof DOMAIN_EVENT];
 export const EVENT_ROUTING: Readonly<
   Record<DomainEventType, readonly QueueName[]>
 > = {
+  'user.email_verification_requested': [QUEUE.NOTIFICATIONS],
   'seller.approved': [QUEUE.NOTIFICATIONS],
   'seller.rejected': [QUEUE.NOTIFICATIONS],
   'category.changed': [QUEUE.SEARCH_SYNC, QUEUE.CACHE_INVALIDATION],
@@ -97,6 +99,7 @@ export const EVENT_ROUTING: Readonly<
 };
 
 export const AGGREGATE = {
+  USER: 'user',
   SELLER: 'seller',
   CATEGORY: 'category',
   PRODUCT: 'product',

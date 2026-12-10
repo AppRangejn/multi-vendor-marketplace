@@ -6,6 +6,7 @@ export const ROUTES = {
   LOGIN: '/login',
   REGISTER: '/register',
   OAUTH_CALLBACK: '/auth/callback',
+  VERIFY_EMAIL: '/verify-email',
   ACCOUNT: '/account',
   ACCOUNT_ORDERS: '/account/orders',
   ACCOUNT_ORDER: '/account/orders/:orderId',

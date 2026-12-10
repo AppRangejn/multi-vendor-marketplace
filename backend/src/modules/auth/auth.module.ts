@@ -6,11 +6,14 @@ import { APP_NAME, AUTH } from '#common/constants/index.js';
 import type { Env } from '#config/env.schema.js';
 import { UsersModule } from '#modules/users/users.module.js';
 import { AuthController } from './controllers/auth.controller.js';
+import { EmailVerificationController } from './controllers/email-verification.controller.js';
 import { GoogleOAuthGuard } from './guards/google-oauth.guard.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
 import { AuthIdentitiesRepository } from './repositories/auth-identities.repository.js';
 import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
 import { AuthService } from './services/auth.service.js';
+import { EmailVerificationService } from './services/email-verification.service.js';
 import { GoogleAuthService } from './services/google-auth.service.js';
 import { TokenService } from './services/token.service.js';
 import {
@@ -38,13 +41,15 @@ import {
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, EmailVerificationController],
   providers: [
     AuthService,
     TokenService,
     GoogleAuthService,
     RefreshTokensRepository,
     AuthIdentitiesRepository,
+    EmailVerificationTokensRepository,
+    EmailVerificationService,
     JwtAuthGuard,
     GoogleOAuthGuard,
     {

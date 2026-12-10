@@ -3,6 +3,7 @@ export const DI_TOKEN = {
   MEILI_CLIENT: Symbol('MEILI_CLIENT'),
   SEARCH_ENGINE: Symbol('SEARCH_ENGINE'),
   PAYMENT_GATEWAY: Symbol('PAYMENT_GATEWAY'),
+  MAILER: Symbol('MAILER'),
   EVENT_BUS: Symbol('EVENT_BUS'),
   SOCKET_EMITTER: Symbol('SOCKET_EMITTER'),
 } as const;
